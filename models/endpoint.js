@@ -19,6 +19,7 @@ const Endpoint = sequelize.define(
     slug: { type: DataTypes.CHAR(24), allowNull: false, unique: true },
     isActive: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
     idempotencyHeader: { type: DataTypes.STRING(100), allowNull: true },
+    createdAt: DataTypes.DATE(3),
   },
   {
     tableName: "endpoints",

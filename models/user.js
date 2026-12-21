@@ -23,6 +23,7 @@ const User = sequelize.define(
       defaultValue: false,
     },
     deletedAt: { type: DataTypes.DATE(3), allowNull: true },
+    createdAt: DataTypes.DATE(3),
   },
   {
     tableName: "users",

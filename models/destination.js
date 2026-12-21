@@ -40,6 +40,8 @@ const Destination = sequelize.define(
     isActive: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
     failingSince: { type: DataTypes.DATE(3), allowNull: true },
     alertedAt: { type: DataTypes.DATE(3), allowNull: true },
+    createdAt: DataTypes.DATE(3),
+    deletedAt: DataTypes.DATE(3),
   },
   {
     tableName: "destinations",

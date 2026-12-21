@@ -17,6 +17,7 @@ const ApiToken = sequelize.define(
     tokenHash: { type: DataTypes.BLOB, allowNull: false, unique: true },
     expiresAt: { type: DataTypes.DATE(3), allowNull: true },
     lastUsedAt: { type: DataTypes.DATE(3), allowNull: true },
+    createdAt: DataTypes.DATE(3),
   },
   {
     tableName: "api_tokens",
