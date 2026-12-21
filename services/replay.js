@@ -12,7 +12,8 @@ const checkQuota = async (workspaceId, deliveries) => {
     .incrby(key, deliveries)
     .expire(key, 3600)
     .exec();
-  if (count > HOURLY_LIMIT)
+  if (count > HOURLY_LIMIT) {
+    await connection.decrby(key, deliveries);
     throw new AppError(
       "RATE_LIMITED",
       429,
@@ -20,6 +21,7 @@ const checkQuota = async (workspaceId, deliveries) => {
       undefined,
       3600 - (Math.floor(Date.now() / 1000) % 3600),
     );
+  }
 };
 
 const createReplays = async (workspaceId, replays) => {
