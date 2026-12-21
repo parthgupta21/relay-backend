@@ -5852,7 +5852,7 @@ components:
           description: Label.
         slug:
           type: string
-          description: The secret part of the capture URL. Anyone who knows it can send events. Letter case does not matter when RELAY looks it up.
+          description: The secret part of the capture URL. Anyone who knows it can send events. Letter case matters.
           pattern: ^[0-9A-Za-z]{24}$
         url:
           type: string

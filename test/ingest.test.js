@@ -60,6 +60,15 @@ test("binary body is stored byte-exact and downloadable", async () => {
   assert.strictEqual(detail.body.bodySize, bytes.length);
 });
 
+test("a slug in the wrong letter case is 404", async () => {
+  const wrong = endpoint.slug.replace(/[a-z]/gi, (char) =>
+    char === char.toLowerCase() ? char.toUpperCase() : char.toLowerCase(),
+  );
+  const res = await send(wrong).send("x");
+  assert.strictEqual(res.status, 404);
+  assert.strictEqual((await send(endpoint.slug).send("x")).status, 200);
+});
+
 test("JSON body sets bodyJson; invalid JSON does not", async () => {
   const ok = await send(endpoint.slug)
     .set("Content-Type", "application/json")
