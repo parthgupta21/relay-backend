@@ -24,7 +24,7 @@ router.use(auth, requireOperator);
 const decodeCursor = (value) => {
   try {
     const { id } = JSON.parse(Buffer.from(value, "base64url").toString());
-    return Number.isInteger(id) && id > 0 ? id : null;
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
   } catch {
     return null;
   }
