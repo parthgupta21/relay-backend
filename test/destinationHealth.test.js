@@ -1,4 +1,5 @@
 const { test, before, after } = require("node:test");
+const http = require("http");
 const assert = require("node:assert");
 const { sequelize, resetDatabase, signUp, waitForEmail } = require("./helpers");
 const { startReceiver } = require("./receiver");
@@ -172,4 +173,30 @@ test("a PATCH that does not turn it back on keeps failingSince", async () => {
     .patch(`/api/v1/destinations/${destination.publicId}`)
     .send({ name: "orders-renamed" });
   assert.strictEqual(body.failingSince, since.toISOString());
+});
+test("a success that overlaps the first failure still clears it", async () => {
+  const server = http.createServer(async (req, res) => {
+    req.resume();
+    await Destination.update(
+      { failingSince: new Date() },
+      { where: { id: destination.id } },
+    );
+    res.writeHead(200);
+    res.end("ok");
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    await set({
+      url: `http://127.0.0.1:${server.address().port}`,
+      isActive: true,
+      failingSince: null,
+      alertedAt: null,
+    });
+    await processDelivery((await makeDelivery()).id);
+    await destination.reload();
+    assert.strictEqual(destination.failingSince, null);
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
 });

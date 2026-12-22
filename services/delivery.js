@@ -1,4 +1,4 @@
-const { QueryTypes } = require("sequelize");
+const { Op, QueryTypes } = require("sequelize");
 const {
   sequelize,
   Delivery,
@@ -94,10 +94,9 @@ const publishUpdate = ({ publicId, status, event, destination }) =>
 const trackHealth = async (destination, succeeded) => {
   const { id, failingSince } = destination;
   if (succeeded) {
-    if (!failingSince) return;
     await Destination.update(
       { failingSince: null, alertedAt: null },
-      { where: { id } },
+      { where: { id, failingSince: { [Op.ne]: null } } },
     );
     return;
   }
