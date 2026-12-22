@@ -12,10 +12,26 @@ const auth = require("../middleware/auth");
 const rateLimit = require("../middleware/rateLimit");
 const validate = require("../middleware/validate");
 const email = require("../services/email");
+const { connection } = require("../services/queue");
+const { PREFIX } = require("../services/usage");
 const { AppError, sha256 } = require("../utils");
 
 const router = new Router({ prefix: "/auth", sensitive: true });
 const limitAuth = rateLimit("auth", "AUTH_RATE_PER_MINUTE", 10);
+
+const signupMailDue = (address) =>
+  connection
+    .set(
+      `${PREFIX}signup-mail:${sha256(address).toString("hex")}`,
+      1,
+      "PX",
+      EmailToken.COOLDOWN_MS,
+      "NX",
+    )
+    .catch((err) => {
+      console.warn("signup mail cooldown failed", err.message);
+      return true;
+    });
 
 const emailField = z.string().trim().toLowerCase().pipe(z.email().max(255));
 const newPassword = z.string().min(10).max(256);
@@ -58,8 +74,8 @@ router.post(
         { path: "body.email", message: "Invalid email" },
       ]);
     const created = await User.register(address, password);
-    if (created) await email.sendVerification(address, created.token);
-    else await email.sendSignupAttempt(address);
+    if (created) email.sendVerification(address, created.token);
+    else if (await signupMailDue(address)) email.sendSignupAttempt(address);
     ctx.status = 202;
     ctx.body = CHECK_INBOX;
   },
