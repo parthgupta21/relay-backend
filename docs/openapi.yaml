@@ -161,8 +161,8 @@ info:
     - Same key with a different path or body: `422 IDEMPOTENCY_KEY_REUSED`.
     - If the first request failed, the key is free again and you can retry with it.
     - Keys belong to the workspace, not to the user or token.
-    - If RELAY is killed in the middle of a request, the key can answer `409` for up to 24
-      hours. Check whether the replay exists before you use a new key.
+    - If RELAY is killed in the middle of a request, the key can answer `409` for up to 2
+      minutes. Check whether the replay exists before you use a new key.
 
     This is a different thing from an endpoint's `idempotencyHeader`, which removes duplicate
     incoming webhooks.

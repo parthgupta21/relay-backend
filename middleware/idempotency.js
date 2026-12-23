@@ -2,6 +2,7 @@ const { connection } = require("../services/queue");
 const { AppError, sha256 } = require("../utils");
 
 const TTL_SECONDS = 24 * 60 * 60;
+const RESERVED_SECONDS = 2 * 60;
 const PREFIX = process.env.NODE_ENV === "test" ? "test:" : "";
 
 module.exports = async (ctx, next) => {
@@ -33,7 +34,7 @@ module.exports = async (ctx, next) => {
     redisKey,
     JSON.stringify({ fingerprint }),
     "EX",
-    TTL_SECONDS,
+    RESERVED_SECONDS,
     "NX",
   );
   if (!reserved) {
