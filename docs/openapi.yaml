@@ -70,7 +70,7 @@ info:
       an endpoint or destination then answers `200` and changes nothing.
     - A JSON body may be at most 100 kB. Above that the answer is `413`. The capture route has
       its own limit.
-    - A body marked `Content-Encoding: gzip` that is not valid gzip answers `500`, not `422`.
+    - A body marked `Content-Encoding: gzip` that is not valid gzip answers `422`.
     - A JSON body sent to an operation that takes none is still parsed. It can cause `413` or
       `422` there too. This is not repeated on each operation.
     - Unknown body fields and query parameters are ignored. The one exception is
