@@ -157,6 +157,35 @@ test("another workspace is unaffected by a month quota", async () => {
     );
 });
 
+test("concurrent ingests cannot exceed the day quota", async () => {
+  await queue.connection.set(dayKey("events"), workspace.maxEventsPerDay - 2);
+  const before = await Event.count();
+  const results = await Promise.all(
+    Array.from({ length: 6 }, () => send().send("x")),
+  );
+  assert.strictEqual(results.filter((res) => res.status === 200).length, 2);
+  const rejected = results.filter((res) => res.status === 429);
+  assert.strictEqual(rejected.length, 4);
+  assert.ok(rejected.every((res) => res.body.error.code === "QUOTA_EXCEEDED"));
+  assert.strictEqual(await Event.count(), before + 2);
+  assert.strictEqual(await count(dayKey("events")), workspace.maxEventsPerDay);
+});
+
+test("concurrent ingests cannot exceed the month quota", async () => {
+  await queue.connection.set(monthKey(), workspace.maxEventsPerMonth - 2);
+  const before = await Event.count();
+  const results = await Promise.all(
+    Array.from({ length: 6 }, () => send().send("x")),
+  );
+  assert.strictEqual(results.filter((res) => res.status === 200).length, 2);
+  const rejected = results.filter((res) => res.status === 429);
+  assert.strictEqual(rejected.length, 4);
+  assert.ok(rejected.every((res) => res.body.error.code === "QUOTA_EXCEEDED"));
+  assert.strictEqual(await Event.count(), before + 2);
+  assert.strictEqual(await count(monthKey()), workspace.maxEventsPerMonth);
+  assert.strictEqual(await count(dayKey("events")), 2);
+});
+
 test("a settled delivery increments the day deliveries counter", async (t) => {
   t.after(clean);
   const created = (

@@ -22,6 +22,20 @@ const unavailable = () =>
 
 const ratePerMinute = () => Number(process.env.INGEST_RATE_PER_MINUTE) || 600;
 
+const monthlyQuotaReached = (now) =>
+  tooMany(
+    "QUOTA_EXCEEDED",
+    "Monthly event quota reached",
+    Math.ceil((startOfMonth(now, 1) - now) / 1000),
+  );
+
+const dailyQuotaReached = (now) =>
+  tooMany(
+    "QUOTA_EXCEEDED",
+    "Daily event quota reached",
+    Math.ceil((DAY_MS - (now % DAY_MS)) / 1000),
+  );
+
 const limitIngest = async ({ id, workspaceId, workspace }) => {
   if (connection.status !== "ready")
     return console.warn("rate limit skipped, redis not ready");
@@ -45,29 +59,42 @@ const limitIngest = async ({ id, workspaceId, workspace }) => {
       60 - now.getUTCSeconds(),
     );
   if (Number(monthEvents) >= workspace.maxEventsPerMonth)
-    throw tooMany(
-      "QUOTA_EXCEEDED",
-      "Monthly event quota reached",
-      Math.ceil((startOfMonth(now, 1) - now) / 1000),
-    );
+    throw monthlyQuotaReached(now);
   if (Number(dayEvents) >= workspace.maxEventsPerDay)
-    throw tooMany(
-      "QUOTA_EXCEEDED",
-      "Daily event quota reached",
-      Math.ceil((DAY_MS - (now % DAY_MS)) / 1000),
-    );
+    throw dailyQuotaReached(now);
 };
 
-const recordUsage = async (workspaceId, kind) => {
+const recordUsage = async (workspaceId, kind, amount = 1, now = new Date()) => {
   if (connection.status !== "ready")
     return console.warn("usage skipped, redis not ready");
-  const time = stamp(new Date());
+  const time = stamp(now);
   const keys = [usageKey(workspaceId, kind, time.slice(0, 8))];
   if (kind === "events")
     keys.push(usageKey(workspaceId, kind, time.slice(0, 6)));
   const multi = connection.multi();
-  for (const key of keys) multi.incr(key).expire(key, TTL);
-  await multi.exec().catch((err) => console.warn("usage failed", err.message));
+  for (const key of keys) multi.incrby(key, amount).expire(key, TTL);
+  const results = await multi
+    .exec()
+    .catch((err) => console.warn("usage failed", err.message));
+  if (!results || results.some(([err]) => err)) return;
+  return keys.map((_, i) => Number(results[2 * i][1]));
+};
+
+const reserveEvent = async ({ workspaceId, workspace }) => {
+  const now = new Date();
+  const counts = await recordUsage(workspaceId, "events", 1, now);
+  if (!counts) return () => {};
+  const release = () => recordUsage(workspaceId, "events", -1, now);
+  const [day, month] = counts;
+  if (month > workspace.maxEventsPerMonth) {
+    await release();
+    throw monthlyQuotaReached(now);
+  }
+  if (day > workspace.maxEventsPerDay) {
+    await release();
+    throw dailyQuotaReached(now);
+  }
+  return release;
 };
 
 const getUsage = async (workspace) => {
@@ -115,5 +142,6 @@ module.exports = {
   tooMany,
   limitIngest,
   recordUsage,
+  reserveEvent,
   getUsage,
 };
