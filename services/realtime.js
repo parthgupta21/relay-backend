@@ -3,16 +3,26 @@ const { Server } = require("socket.io");
 const { Session } = require("../models");
 const { connection } = require("./queue");
 const { isAllowedOrigin } = require("../middleware/originCheck");
+const { sha256 } = require("../utils");
 
 const CHANNEL = process.env.NODE_ENV === "test" ? "test:realtime" : "realtime";
 
-const publish = async (workspaceId, type, data) => {
+const send = async (message) => {
   if (connection.status !== "ready")
     return console.warn("realtime publish skipped, redis not ready");
   await connection
-    .publish(CHANNEL, JSON.stringify({ workspaceId, type, data }))
+    .publish(CHANNEL, JSON.stringify(message))
     .catch((err) => console.warn("realtime publish failed", err.message));
 };
+
+const publish = (workspaceId, type, data) => send({ workspaceId, type, data });
+
+const sessionRoom = (token) => `session:${sha256(token).toString("hex")}`;
+
+const disconnectSession = (token) => send({ disconnect: sessionRoom(token) });
+
+const disconnectWorkspace = (workspaceId) =>
+  send({ disconnect: `ws:${workspaceId}` });
 
 const attach = (server) => {
   const io = new Server(server, {
@@ -34,8 +44,17 @@ const attach = (server) => {
     if (!session) return next(new Error("UNAUTHENTICATED"));
     if (session.user.workspace.status !== "active")
       return next(new Error("FORBIDDEN"));
-    socket.join(`ws:${session.user.workspace.id}`);
+    socket.join([`ws:${session.user.workspace.id}`, sessionRoom(token)]);
+    socket.data.expiresAt = session.expiresAt;
     next();
+  });
+
+  io.on("connection", (socket) => {
+    const timer = setTimeout(
+      () => socket.disconnect(true),
+      socket.data.expiresAt - Date.now(),
+    );
+    socket.once("disconnect", () => clearTimeout(timer));
   });
 
   const subscriber = new IORedis(process.env.REDIS_URL, {
@@ -45,7 +64,8 @@ const attach = (server) => {
     console.warn("realtime subscriber error", err.message),
   );
   subscriber.on("message", (_channel, message) => {
-    const { workspaceId, type, data } = JSON.parse(message);
+    const { workspaceId, type, data, disconnect: room } = JSON.parse(message);
+    if (room) return io.in(room).disconnectSockets(true);
     io.to(`ws:${workspaceId}`).emit(type, data);
   });
   subscriber
@@ -60,4 +80,9 @@ const attach = (server) => {
   };
 };
 
-module.exports = { publish, attach };
+module.exports = {
+  publish,
+  attach,
+  disconnectSession,
+  disconnectWorkspace,
+};

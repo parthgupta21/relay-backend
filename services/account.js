@@ -6,6 +6,7 @@ const {
   AuditLog,
 } = require("../models");
 const { connection } = require("./queue");
+const { disconnectWorkspace } = require("./realtime");
 const { AppError } = require("../utils");
 
 const PREFIX = process.env.NODE_ENV === "test" ? "test:" : "";
@@ -44,6 +45,7 @@ const deleteWorkspace = async (workspace, { actorUserId, ip, action }) => {
       transaction,
     });
   });
+  await disconnectWorkspace(workspace.id);
   await Promise.all([
     unlinkMatching(`${PREFIX}usage:${workspace.id}:*`),
     unlinkMatching(`${PREFIX}idem:${workspace.id}:*`),

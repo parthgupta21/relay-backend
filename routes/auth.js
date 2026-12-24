@@ -11,6 +11,10 @@ const {
 const auth = require("../middleware/auth");
 const rateLimit = require("../middleware/rateLimit");
 const validate = require("../middleware/validate");
+const {
+  disconnectSession,
+  disconnectWorkspace,
+} = require("../services/realtime");
 const email = require("../services/email");
 const { connection } = require("../services/queue");
 const { PREFIX } = require("../services/usage");
@@ -160,7 +164,10 @@ router.post(
 
 router.post("/logout", async (ctx) => {
   const token = ctx.cookies.get("relay_sid");
-  if (token) await Session.destroy({ where: { tokenHash: sha256(token) } });
+  if (token) {
+    await Session.destroy({ where: { tokenHash: sha256(token) } });
+    await disconnectSession(token);
+  }
   ctx.cookies.set("relay_sid", null);
   ctx.status = 204;
 });
@@ -205,11 +212,13 @@ router.post(
       });
       return found;
     });
+    const workspace = await user.getWorkspace();
     await AuditLog.record("password.reset", {
-      workspaceId: (await user.getWorkspace()).id,
+      workspaceId: workspace.id,
       actorUserId: user.id,
       ip: ctx.ip,
     });
+    await disconnectWorkspace(workspace.id);
     ctx.status = 204;
   },
 );
