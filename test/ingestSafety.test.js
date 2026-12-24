@@ -107,7 +107,14 @@ test("JSON the database refuses is stored with bodyJson null", async () => {
 });
 
 test("an impossible duplicate-check header name is refused", async () => {
-  for (const idempotencyHeader of ["x id", "x:id", "x\u00e9", ""]) {
+  for (const idempotencyHeader of [
+    "x id",
+    "x:id",
+    "x\u00e9",
+    "",
+    "constructor",
+    "__proto__",
+  ]) {
     const created = await agent
       .post("/api/v1/endpoints")
       .send({ name: "h", idempotencyHeader });

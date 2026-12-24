@@ -14,7 +14,8 @@ const idempotencyHeader = z
   .string()
   .trim()
   .toLowerCase()
-  .regex(/^[!#$%&'*+.^_`|~0-9a-z-]{1,100}$/, "Must be a valid header name");
+  .regex(/^[!#$%&'*+.^_`|~0-9a-z-]{1,100}$/, "Must be a valid header name")
+  .refine((value) => !(value in {}), "Must be a valid header name");
 
 const present = async (endpoints) => {
   const counts = await Endpoint.eventCounts24h(endpoints);
