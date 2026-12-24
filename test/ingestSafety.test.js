@@ -105,3 +105,32 @@ test("JSON the database refuses is stored with bodyJson null", async () => {
   const wide = await eventFor(JSON.stringify({ ["k".repeat(65535)]: 1 }));
   assert.notStrictEqual(wide.bodyJson, null);
 });
+
+test("an impossible duplicate-check header name is refused", async () => {
+  for (const idempotencyHeader of ["x id", "x:id", "x\u00e9", ""]) {
+    const created = await agent
+      .post("/api/v1/endpoints")
+      .send({ name: "h", idempotencyHeader });
+    assert.strictEqual(created.status, 422);
+    assert.strictEqual(
+      created.body.error.details[0].path,
+      "body.idempotencyHeader",
+    );
+    const patched = await agent
+      .patch(`/api/v1/endpoints/${endpoint.id}`)
+      .send({ idempotencyHeader });
+    assert.strictEqual(patched.status, 422);
+  }
+
+  const accepted = await agent
+    .patch(`/api/v1/endpoints/${endpoint.id}`)
+    .send({ idempotencyHeader: " X-Id_1.a " });
+  assert.strictEqual(accepted.status, 200);
+  assert.strictEqual(accepted.body.idempotencyHeader, "x-id_1.a");
+
+  const cleared = await agent
+    .patch(`/api/v1/endpoints/${endpoint.id}`)
+    .send({ idempotencyHeader: null });
+  assert.strictEqual(cleared.status, 200);
+  assert.strictEqual(cleared.body.idempotencyHeader, null);
+});
