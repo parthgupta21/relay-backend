@@ -107,7 +107,7 @@ info:
 
     | Status | Code | When |
     | --- | --- | --- |
-    | 401 | `UNAUTHENTICATED` | No valid session or API token, or a wrong email or password at login. |
+    | 401 | `UNAUTHENTICATED` | No valid session or API token, or at login a wrong email or password, or an email that is not verified. |
     | 403 | `FORBIDDEN` | Origin not allowed, workspace not active, the route needs an operator, or an operator tries to delete their own account. |
     | 403 | `EMAIL_NOT_VERIFIED` | The operation needs a verified email. |
     | 404 | `NOT_FOUND` | Unknown route, or a record that does not exist in your workspace. On capture: unknown slug, endpoint turned off, or workspace not active. |
@@ -567,10 +567,10 @@ paths:
       summary: Log in
       description: |-
         Checks the email and password and starts a session. The session is in the `relay_sid` cookie
-        of the answer, not in the body. You can log in before the email is verified. You can also
-        log in while the workspace is suspended, but then every other call answers `403`.
+        of the answer, not in the body. The email must be verified first. You can log in while the
+        workspace is suspended, but then every other call answers `403`.
 
-        A wrong email and a wrong password give the same `401`.
+        A wrong email, a wrong password and an email that is not verified yet give the same `401`.
 
         **Auth:** none.
       security: []

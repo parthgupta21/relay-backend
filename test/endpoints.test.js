@@ -10,10 +10,6 @@ after(() => sequelize.close());
 
 test("unverified user gets 403 on POST /endpoints, can still list", async () => {
   const agent = await signUp("unverified@example.com", { verify: false });
-  await agent.post("/api/v1/auth/login").send({
-    email: "unverified@example.com",
-    password: "correct-horse-battery",
-  });
   const res = await agent.post(API).send({ name: "x" });
   assert.strictEqual(res.status, 403);
   assert.strictEqual(res.body.error.code, "EMAIL_NOT_VERIFIED");
