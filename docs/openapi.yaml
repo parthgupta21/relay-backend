@@ -3051,6 +3051,7 @@ paths:
                             status: succeeded,
                             failureReason: null,
                             attemptCount: 1,
+                            maxAttempts: 16,
                             lastStatus: 200,
                             nextAttemptAt: 2026-01-01T00:00:01.000Z,
                             completedAt: 2026-01-01T00:00:01.250Z,
@@ -3148,6 +3149,7 @@ paths:
                             status: pending,
                             failureReason: null,
                             attemptCount: 0,
+                            maxAttempts: 16,
                             lastStatus: null,
                             nextAttemptAt: 2026-01-01T00:00:01.000Z,
                             completedAt: null,
@@ -3987,6 +3989,7 @@ paths:
                       status: succeeded,
                       failureReason: null,
                       attemptCount: 1,
+                      maxAttempts: 16,
                       lastStatus: 200,
                       nextAttemptAt: 2026-01-01T00:00:01.000Z,
                       completedAt: 2026-01-01T00:00:01.250Z,
@@ -4070,6 +4073,7 @@ paths:
                           status: pending,
                           failureReason: null,
                           attemptCount: 0,
+                          maxAttempts: 16,
                           lastStatus: null,
                           nextAttemptAt: 2026-01-01T00:00:01.000Z,
                           completedAt: null,
@@ -6082,6 +6086,7 @@ components:
         - status
         - failureReason
         - attemptCount
+        - maxAttempts
         - lastStatus
         - nextAttemptAt
         - completedAt
@@ -6133,6 +6138,10 @@ components:
           type: integer
           description: Attempts started so far.
           minimum: 0
+        maxAttempts:
+          type: integer
+          description: The destination's current limit. RELAY gives up after this many attempts.
+          minimum: 1
         lastStatus:
           type:
             - integer

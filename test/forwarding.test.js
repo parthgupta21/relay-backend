@@ -140,6 +140,7 @@ test("event is forwarded byte-exact and signed to every destination", async () =
   assert.strictEqual(detail.trigger, "auto");
   assert.strictEqual(detail.replayOf, null);
   assert.strictEqual(detail.attemptCount, 1);
+  assert.strictEqual(detail.maxAttempts, 16);
   assert.strictEqual(detail.lastStatus, 200);
   assert.ok(detail.completedAt);
   assert.strictEqual(detail.attempts.length, 1);
