@@ -262,6 +262,10 @@ test("a multi-destination replay counts one per delivery and cannot cross the li
   assert.strictEqual(res.status, 429);
   assert.strictEqual(res.body.error.code, "RATE_LIMITED");
   assert.strictEqual(await Delivery.count(), before);
+  assert.strictEqual(await queue.connection.get(key), "99");
+  const single = await replay(alice, deliveries[0].id, "k-last");
+  assert.strictEqual(single.status, 202);
+  await waitForSettled(single.body.delivery.id);
   await queue.connection.del(key);
 });
 
