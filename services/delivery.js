@@ -1,5 +1,4 @@
 const { QueryTypes } = require("sequelize");
-const { DelayedError } = require("bullmq");
 const {
   sequelize,
   Delivery,
@@ -11,7 +10,7 @@ const {
 } = require("../models");
 const { checkUrl, SsrfError } = require("./ssrf");
 const { send } = require("./outbound");
-const { enqueueDeliveries } = require("./queue");
+const { enqueueDeliveries, wakeDeliveries } = require("./queue");
 const { publish } = require("./realtime");
 const { recordUsage } = require("./usage");
 const { acquire, release } = require("./semaphore");
@@ -183,18 +182,15 @@ WHERE d.id = ?`,
     )
   )[0];
 
-const processJob = async (job, token) => {
+const processJob = async (job) => {
   const { deliveryId } = job.data;
   const scope = await deliveryScope(deliveryId);
   if (!scope) return;
-  if (!(await acquire(scope, job.id))) {
-    await job.moveToDelayed(Date.now() + 2000 + Math.random() * 3000, token);
-    throw new DelayedError();
-  }
+  if (!(await acquire(scope, job.id, deliveryId))) return;
   try {
     await processDelivery(deliveryId);
   } finally {
-    await release(scope, job.id);
+    await wakeDeliveries(await release(scope, job.id));
   }
 };
 

@@ -1,6 +1,5 @@
 const { test, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert");
-const { DelayedError } = require("bullmq");
 const { sequelize, resetDatabase, signUp } = require("./helpers");
 const { startReceiver } = require("./receiver");
 const {
@@ -11,7 +10,7 @@ const {
   Workspace,
 } = require("../models");
 const { processDelivery, processJob } = require("../services/delivery");
-const { acquire } = require("../services/semaphore");
+const { acquire, release } = require("../services/semaphore");
 const queue = require("../services/queue");
 
 process.env.RETRY_BASE_MS = "20";
@@ -187,33 +186,33 @@ test("a delivery re-claimed by another worker mid-flight is not overwritten", as
   assert.strictEqual(await takeJob(`d${delivery.id}-a2`), undefined);
 });
 
-test("a job refused by the semaphore is delayed and nothing is sent", async () => {
+test("a job refused by the semaphore is parked and nothing is sent", async () => {
   process.env.DESTINATION_CONCURRENCY = "1";
   const delivery = await makeDelivery("/ok");
   const destination = await Destination.findByPk(delivery.destinationId);
   const { workspaceId } = await Endpoint.findByPk(destination.endpointId);
-  await acquire({ destinationId: destination.id, workspaceId }, "holder");
-  const moves = [];
+  const scope = { destinationId: destination.id, workspaceId };
+  await acquire(scope, "holder", 1);
   const job = {
     id: "sem-job",
     data: { deliveryId: delivery.id },
-    moveToDelayed: async (...args) => moves.push(args),
   };
   try {
-    const before = Date.now();
-    await assert.rejects(processJob(job, "tok"), DelayedError);
-    assert.strictEqual(moves.length, 1);
-    assert.strictEqual(moves[0][1], "tok");
-    assert.ok(moves[0][0] >= before + 2000 && moves[0][0] <= before + 5100);
+    await processJob(job);
     assert.strictEqual(receiver.requests.length, 0);
     await delivery.reload();
     assert.strictEqual(delivery.status, "pending");
     assert.strictEqual(delivery.attemptCount, 0);
+    assert.deepStrictEqual(await release(scope, "holder"), [
+      String(delivery.id),
+    ]);
   } finally {
     delete process.env.DESTINATION_CONCURRENCY;
     await queue.connection.del(
       `test:sem:dst:${destination.id}`,
       `test:sem:ws:${workspaceId}`,
+      `test:park:dst:${destination.id}`,
+      `test:park:ws:${workspaceId}`,
     );
   }
 });

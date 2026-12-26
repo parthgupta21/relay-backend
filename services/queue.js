@@ -32,9 +32,29 @@ const enqueueDeliveries = async (deliveries) => {
     .catch((err) => console.warn("enqueue failed", err.message));
 };
 
+const wakeDeliveries = async (deliveryIds) => {
+  if (!deliveryIds.length) return;
+  await queue
+    .addBulk(
+      deliveryIds.map((id) => ({
+        name: "deliver",
+        data: { deliveryId: Number(id) },
+        opts: { attempts: 1, removeOnComplete: true, removeOnFail: true },
+      })),
+    )
+    .catch((err) => console.warn("wake failed", err.message));
+};
+
 const close = async () => {
   await queue.close();
   connection.disconnect();
 };
 
-module.exports = { QUEUE_NAME, connection, queue, enqueueDeliveries, close };
+module.exports = {
+  QUEUE_NAME,
+  connection,
+  queue,
+  enqueueDeliveries,
+  wakeDeliveries,
+  close,
+};

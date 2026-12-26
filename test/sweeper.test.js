@@ -120,6 +120,35 @@ test("an in_flight delivery that is still locked is not touched", async () => {
   await delivery.destroy();
 });
 
+test("a delivery parked behind a full cap is left to the running one, and is swept once the slots are gone", async () => {
+  process.env.DESTINATION_CONCURRENCY = "1";
+  process.env.WORKSPACE_CONCURRENCY = "1";
+  const endpoint = await destination.getEndpoint();
+  const dstKey = `test:sem:dst:${destination.id}`;
+  const wsKey = `test:sem:ws:${endpoint.workspaceId}`;
+  const parkKey = `test:park:dst:${destination.id}`;
+  const wsParkKey = `test:park:ws:${endpoint.workspaceId}`;
+  const delivery = await makeDelivery({
+    status: "pending",
+    nextAttemptAt: new Date(Date.now() - 120000),
+  });
+  try {
+    await queue.connection.zadd(dstKey, Date.now() + 60000, "running");
+    await queue.connection.zadd(wsKey, Date.now() + 60000, "running");
+    await queue.connection.zadd(parkKey, Date.now(), delivery.id);
+    await sweep();
+    assert.strictEqual(await takeJob(`d${delivery.id}-a1`), undefined);
+    await queue.connection.del(dstKey, wsKey);
+    await sweep();
+    assert.ok(await takeJob(`d${delivery.id}-a1`));
+  } finally {
+    delete process.env.DESTINATION_CONCURRENCY;
+    delete process.env.WORKSPACE_CONCURRENCY;
+    await queue.connection.del(dstKey, wsKey, parkKey, wsParkKey);
+    await delivery.destroy();
+  }
+});
+
 test("a backlog larger than one batch is swept in id order", async () => {
   const old = new Date(Date.now() - 120000);
   await Delivery.bulkCreate(
