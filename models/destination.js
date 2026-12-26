@@ -35,7 +35,7 @@ const Destination = sequelize.define(
     maxAttempts: {
       type: DataTypes.TINYINT.UNSIGNED,
       allowNull: false,
-      defaultValue: 8,
+      defaultValue: 16,
     },
     isActive: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
   },

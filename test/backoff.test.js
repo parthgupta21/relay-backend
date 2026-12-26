@@ -1,6 +1,9 @@
-const { test } = require("node:test");
+const { test, after } = require("node:test");
 const assert = require("node:assert");
 const { retryDelay, parseRetryAfter } = require("../utils/backoff");
+const { sequelize, Destination, Workspace } = require("../models");
+
+after(() => sequelize.close());
 
 test("delay doubles per attempt with half fixed and half random", () => {
   delete process.env.RETRY_BASE_MS;
@@ -17,6 +20,21 @@ test("delay doubles per attempt with half fixed and half random", () => {
         `${attempt} ${delay}`,
       );
     }
+});
+
+test("the default schedule retries for one to two days", () => {
+  delete process.env.RETRY_BASE_MS;
+  delete process.env.RETRY_CAP_MS;
+  const maxAttempts = Destination.rawAttributes.maxAttempts.defaultValue;
+  const retentionMs = Workspace.planDefaults().retentionDays * 86400000;
+  for (let run = 0; run < 50; run++) {
+    let total = 0;
+    for (let attempt = 2; attempt <= maxAttempts; attempt++)
+      total += retryDelay(attempt);
+    assert.ok(total >= 24 * 60 * 60 * 1000, `total ${total}`);
+    assert.ok(total <= 48.6 * 60 * 60 * 1000, `total ${total}`);
+    assert.ok(total < retentionMs, `total ${total} retention ${retentionMs}`);
+  }
 });
 
 test("delay never exceeds the cap", () => {
