@@ -770,9 +770,23 @@ docker compose -f docker-compose.prod.yml --env-file .env.production run --rm ap
 
 The stack serves plain HTTP. TLS must terminate in front of it, for example at a load balancer, and the balancer must send `X-Forwarded-Proto: https`. The session cookie is `Secure` in production. If the request reaches the app as plain HTTP, setting the cookie fails and login returns `500`. The bundled nginx passes `https` on only when the balancer sends it.
 
-`TRUST_PROXY=true` is required, because the app reads the client IP from `X-Forwarded-For`. The bundled nginx overwrites that header with the address of its direct peer, so a client cannot inject one. If a load balancer sits between the client and nginx, the direct peer is the balancer. The per-IP rate limits, the audit log and the stored source IP of events then show the balancer's address. The nginx template has no `real_ip` configuration.
+`TRUST_PROXY=true` is required, because the app reads the client IP from `X-Forwarded-For`. The bundled nginx overwrites that header with the address of its direct peer, so a client cannot inject one. If a load balancer sits between the client and nginx, the direct peer is the balancer. The per-IP rate limits, the audit log and the stored source IP of events then show the balancer's address. nginx trusts a client IP header only from the address in `RELAY_REAL_IP_FROM`, which this Compose file sets to the tunnel.
 
 Set `TRUST_PROXY=true` only when the app is reachable solely through a proxy that overwrites `X-Forwarded-For`, as the bundled nginx does. If clients can reach the app directly, they can spoof their IP and dodge every per-IP limit.
+
+### Cloudflare Tunnel
+
+The `cloudflared` service is optional and runs only with the `tunnel` profile. It connects outbound to Cloudflare, so the server needs no open inbound ports.
+
+1. Create a tunnel in the Cloudflare dashboard, point its public hostname to `http://web:80`, and put its token in `TUNNEL_TOKEN`.
+2. Set `WEB_PORT=127.0.0.1:8080` so the stack is not reachable except through the tunnel.
+3. Start the stack with:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file .env.production --profile tunnel up -d
+```
+
+nginx trusts the client IP only from the tunnel's fixed address `172.30.0.10` in the Compose subnet, so `TRUST_PROXY=true` works behind the tunnel.
 
 ### Backups
 

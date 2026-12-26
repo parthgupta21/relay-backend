@@ -104,6 +104,8 @@ services:
     build: ${RELAY_FRONTEND_DIR:-../relay-frontend}
     init: true
     restart: unless-stopped
+    environment:
+      RELAY_REAL_IP_FROM: 172.30.0.10
     ports:
       - "${WEB_PORT:-8080}:80"
     healthcheck:
@@ -116,6 +118,27 @@ services:
         condition: service_healthy
       ingest:
         condition: service_healthy
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.2
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    networks:
+      default:
+        ipv4_address: 172.30.0.10
+    depends_on:
+      web:
+        condition: service_healthy
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+          ip_range: 172.30.0.128/25
 
 volumes:
   mysql_data:
