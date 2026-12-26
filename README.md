@@ -401,11 +401,11 @@ Errors use one envelope. `details` appears only when the error carries entries, 
 | 403    | `EMAIL_NOT_VERIFIED`     | The route needs a verified email.                                                                                |
 | 404    | `NOT_FOUND`              | Unknown route, or a record outside your workspace. Also unknown or disabled ingest slugs.                        |
 | 409    | `CONFLICT`               | A request with the same `Idempotency-Key` is in progress, or an admin action hits a bad state.                   |
-| 413    | `PAYLOAD_TOO_LARGE`      | Ingest body above the workspace limit.                                                                           |
+| 413    | `PAYLOAD_TOO_LARGE`      | Ingest body above the workspace limit, or a JSON body above 100 KB.                                              |
 | 422    | `VALIDATION_FAILED`      | Invalid input. `details` lists `{ path, message }` entries.                                                      |
 | 422    | `IDEMPOTENCY_KEY_REUSED` | The key was already used with a different request.                                                               |
 | 422    | `QUOTA_EXCEEDED`         | Endpoint, destination or API token cap reached.                                                                  |
-| 429    | `RATE_LIMITED`           | Ingest, auth, account delete or replay rate limit. Carries `Retry-After`.                                        |
+| 429    | `RATE_LIMITED`           | API, ingest, auth, account delete or replay rate limit. Carries `Retry-After`.                                   |
 | 429    | `QUOTA_EXCEEDED`         | Daily or monthly event quota reached at ingest. Carries `Retry-After`.                                           |
 | 500    | `INTERNAL`               | Unexpected error. Details are in the logs under the request ID.                                                  |
 | 503    | `SERVICE_UNAVAILABLE`    | Database or Redis unavailable where the route needs it: `/readyz`, `/usage`, and replay (Idempotency-Key store). |
@@ -580,7 +580,7 @@ A suspended workspace:
 - Gets `403` on every authenticated route, for sessions and API tokens. `POST /auth/logout` still works.
 - Gets `404` from ingest. Events sent to its endpoints are not captured.
 - Fails queued deliveries as `destination_disabled` when the worker picks them up. They are not paused.
-- Cannot open new Socket.IO connections. Connections that are already open stay connected until they reconnect.
+- Cannot open new Socket.IO connections. Connections that are already open are closed at once.
 - Keeps its sessions, so reactivation restores access. Login itself still succeeds and returns `workspace.status`.
 
 ### Ingest and health
