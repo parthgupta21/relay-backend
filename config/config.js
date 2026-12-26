@@ -9,6 +9,7 @@ const base = {
   timezone: "+00:00",
   logging: false,
   pool: { max: Number(process.env.DB_POOL_MAX) || 10 },
+  dialectOptions: { ssl: { rejectUnauthorized: false } },
 };
 
 module.exports = {
