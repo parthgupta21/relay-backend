@@ -1,6 +1,7 @@
 const { Op } = require("sequelize");
 const { Delivery, Destination } = require("../models");
 const { enqueueDeliveries } = require("./queue");
+const { isParked } = require("./semaphore");
 
 const BATCH = 500;
 const MISSED_AFTER_MS = 60000;
@@ -45,15 +46,33 @@ const sweepOnce = async () => {
           { status: "in_flight", lockedUntil: { [Op.lt]: now } },
         ],
       },
-      include: [{ model: Destination, as: "destination", paranoid: false }],
+      include: [
+        {
+          model: Destination,
+          as: "destination",
+          paranoid: false,
+          include: [{ association: "endpoint", attributes: ["workspaceId"] }],
+        },
+      ],
       order: [["id", "ASC"]],
       limit: BATCH,
     });
     if (!deliveries.length) return swept;
     const toEnqueue = [];
-    for (const delivery of deliveries)
-      if (delivery.status !== "in_flight" || (await resetStuck(delivery, now)))
-        toEnqueue.push(delivery);
+    for (const delivery of deliveries) {
+      if (delivery.status === "in_flight") {
+        if (await resetStuck(delivery, now)) toEnqueue.push(delivery);
+        continue;
+      }
+      const parked = await isParked(
+        {
+          destinationId: delivery.destinationId,
+          workspaceId: delivery.destination.endpoint.workspaceId,
+        },
+        delivery.id,
+      ).catch(() => false);
+      if (!parked) toEnqueue.push(delivery);
+    }
     if (toEnqueue.length) await enqueueDeliveries(toEnqueue);
     afterId = deliveries[deliveries.length - 1].id;
     swept += deliveries.length;

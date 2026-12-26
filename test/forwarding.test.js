@@ -5,7 +5,7 @@ const IORedis = require("ioredis");
 const { Worker } = require("bullmq");
 const { app, request, sequelize, resetDatabase, signUp } = require("./helpers");
 const { startReceiver } = require("./receiver");
-const { Delivery, Destination, Event } = require("../models");
+const { Delivery, DeliveryAttempt, Destination, Event } = require("../models");
 const { processDelivery, processJob } = require("../services/delivery");
 const queue = require("../services/queue");
 
@@ -297,4 +297,47 @@ test("ingest to an endpoint with no destinations creates no deliveries", async (
     (await agent.get(`/api/v1/events/${res.body.id}`)).body.deliveries,
     [],
   );
+});
+
+test("a freed slot starts the next delivery at once", async () => {
+  await reset();
+  const previous = process.env.DESTINATION_CONCURRENCY;
+  process.env.DESTINATION_CONCURRENCY = "1";
+  const secondWorker = new Worker(queue.QUEUE_NAME, processJob, {
+    connection: workerConnection,
+    concurrency: 6,
+  });
+  try {
+    await secondWorker.waitUntilReady();
+    await createDestination("/ok");
+    const events = await Promise.all(
+      Array.from({ length: 6 }, () => ingest("x")),
+    );
+    const eventIds = (
+      await Event.findAll({
+        where: { publicId: events.map((res) => res.body.id) },
+      })
+    ).map((event) => event.id);
+    let attempts = [];
+    for (let check = 0; check < 100; check++) {
+      attempts = await DeliveryAttempt.findAll({
+        include: {
+          model: Delivery,
+          as: "delivery",
+          where: { eventId: eventIds },
+          attributes: [],
+        },
+      });
+      if (attempts.length === 6) break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert.strictEqual(attempts.length, 6);
+    assert.ok(attempts.every((attempt) => attempt.outcome === "success"));
+    const started = attempts.map((attempt) => attempt.startedAt.getTime());
+    assert.ok(Math.max(...started) - Math.min(...started) < 1900);
+  } finally {
+    await secondWorker.close();
+    if (previous === undefined) delete process.env.DESTINATION_CONCURRENCY;
+    else process.env.DESTINATION_CONCURRENCY = previous;
+  }
 });
