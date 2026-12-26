@@ -7,6 +7,7 @@ const { processDelivery } = require("../services/delivery");
 
 const EMAIL = "health@example.com";
 const SUBJECT = "A RELAY destination is failing";
+const PAUSED_SUBJECT = "A RELAY destination was paused";
 const MAILPIT = process.env.MAILPIT_API;
 
 let agent;
@@ -102,4 +103,73 @@ test("the API shows failingSince and never alertedAt", async () => {
   );
   assert.strictEqual(body[0].failingSince, since.toISOString());
   assert.strictEqual("alertedAt" in body[0], false);
+});
+test("two days of failures pause the destination and send one email", async () => {
+  await set({
+    url: hookUrl("/bad"),
+    isActive: true,
+    failingSince: ago(49 * 60),
+    alertedAt: ago(25 * 60),
+  });
+  const all = await Promise.all(Array.from({ length: 5 }, makeDelivery));
+  await Promise.all(all.map((delivery) => processDelivery(delivery.id)));
+  await waitForEmail(EMAIL, PAUSED_SUBJECT);
+  assert.strictEqual((await destination.reload()).isActive, false);
+  assert.strictEqual(await alertCount(), 0);
+});
+test("a long-failing destination is warned before it is paused", async () => {
+  await set({
+    url: hookUrl("/bad"),
+    isActive: true,
+    failingSince: ago(10 * 24 * 60),
+    alertedAt: null,
+  });
+  await processDelivery((await makeDelivery()).id);
+  await waitForEmail(EMAIL, SUBJECT);
+  await destination.reload();
+  assert.strictEqual(destination.isActive, true);
+  assert.ok(destination.alertedAt instanceof Date);
+  assert.strictEqual(await alertCount(), 0);
+});
+test("a destination failing for under two days stays active", async () => {
+  await set({
+    url: hookUrl("/bad"),
+    isActive: true,
+    failingSince: ago(47 * 60),
+    alertedAt: new Date(),
+  });
+  await processDelivery((await makeDelivery()).id);
+  assert.strictEqual((await destination.reload()).isActive, true);
+  assert.strictEqual(await alertCount(), 0);
+});
+test("turning a paused destination back on gives it a fresh start", async () => {
+  const since = ago(49 * 60);
+  await set({
+    url: hookUrl("/bad"),
+    isActive: false,
+    failingSince: since,
+    alertedAt: new Date(),
+  });
+  const { body } = await agent
+    .patch(`/api/v1/destinations/${destination.publicId}`)
+    .send({ isActive: true });
+  assert.strictEqual(body.failingSince, null);
+  await destination.reload();
+  assert.strictEqual(destination.alertedAt, null);
+  await processDelivery((await makeDelivery()).id);
+  await destination.reload();
+  assert.strictEqual(destination.isActive, true);
+  assert.ok(destination.failingSince.getTime() > since.getTime());
+});
+test("a PATCH that does not turn it back on keeps failingSince", async () => {
+  const since = ago(30);
+  await set({
+    isActive: true,
+    failingSince: since,
+    alertedAt: new Date(),
+  });
+  const { body } = await agent
+    .patch(`/api/v1/destinations/${destination.publicId}`)
+    .send({ name: "orders-renamed" });
+  assert.strictEqual(body.failingSince, since.toISOString());
 });

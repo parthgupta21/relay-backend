@@ -16,10 +16,12 @@ const { recordUsage } = require("./usage");
 const { acquire, release } = require("./semaphore");
 const { retryDelay, parseRetryAfter } = require("../utils/backoff");
 const { deliveryAttempts, deliveryAttemptDuration } = require("./metrics");
-const { sendDestinationFailing } = require("./email");
+const { sendDestinationFailing, sendDestinationPaused } = require("./email");
 
 const LOCK_SECONDS = 60;
 const ALERT_AFTER_MS = 60 * 60 * 1000;
+const PAUSE_AFTER_MS = 48 * 60 * 60 * 1000;
+const PAUSE_AFTER_ALERT_MS = 24 * 60 * 60 * 1000;
 
 const claim = async (deliveryId) => {
   const [claimed] = await Delivery.update(
@@ -107,6 +109,25 @@ const trackHealth = async (destination, succeeded) => {
     return;
   }
   const failingFor = Date.now() - failingSince.getTime();
+  if (
+    failingFor >= PAUSE_AFTER_MS &&
+    destination.alertedAt &&
+    Date.now() - destination.alertedAt.getTime() >= PAUSE_AFTER_ALERT_MS
+  ) {
+    const [paused] = await Destination.update(
+      { isActive: false },
+      { where: { id, isActive: true, failingSince } },
+    );
+    if (paused === 1) {
+      const owner = await destination.endpoint.workspace.getOwner();
+      sendDestinationPaused(owner.email, {
+        destination: destination.name,
+        endpoint: destination.endpoint.name,
+        since: failingSince,
+      });
+    }
+    return;
+  }
   if (destination.alertedAt || failingFor < ALERT_AFTER_MS) return;
   const [alerted] = await Destination.update(
     { alertedAt: new Date() },
