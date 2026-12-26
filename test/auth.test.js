@@ -1,4 +1,5 @@
 const { test, before, after } = require("node:test");
+const { once } = require("node:events");
 const assert = require("node:assert");
 const {
   app,
@@ -18,11 +19,18 @@ const {
   Workspace,
   ApiToken,
 } = require("../models");
+const queue = require("../services/queue");
 
 const API = "/api/v1/auth";
 const EMAIL = "alice@example.com";
 
-before(resetDatabase);
+before(async () => {
+  await resetDatabase();
+  if (queue.connection.status !== "ready")
+    await once(queue.connection, "ready");
+  const keys = await queue.connection.keys("test:signup-mail:*");
+  if (keys.length) await queue.connection.del(...keys);
+});
 after(() => sequelize.close());
 
 test("register, verify, login, me, logout", async () => {
@@ -89,6 +97,36 @@ test("duplicate register returns 202 and notifies the owner", async () => {
   assert.strictEqual(
     await sequelize.models.User.count({ where: { email: EMAIL } }),
     1,
+  );
+});
+
+test("a repeated sign-up attempt within the cooldown sends one email", async () => {
+  const erin = "erin@example.com";
+  const register = () =>
+    newAgent()
+      .post(`${API}/register`)
+      .send({ email: erin, password: PASSWORD });
+  assert.strictEqual((await register()).status, 202);
+  await waitForEmail(erin, "Verify");
+
+  const first = await register();
+  const second = await register();
+  assert.strictEqual(first.status, 202);
+  assert.strictEqual(second.status, 202);
+  assert.deepStrictEqual(second.body, first.body);
+
+  await waitForEmail(erin, "Sign-up attempt");
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  const { messages } = await (
+    await fetch(`${process.env.MAILPIT_API}/messages`)
+  ).json();
+  assert.strictEqual(
+    messages.filter(
+      (m) =>
+        m.To.some((t) => t.Address === erin) &&
+        m.Subject.includes("Sign-up attempt"),
+    ).length,
+    0,
   );
 });
 
