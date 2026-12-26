@@ -14,6 +14,7 @@ const auth = require("../middleware/auth");
 const requireOperator = require("../middleware/requireOperator");
 const validate = require("../middleware/validate");
 const { deleteWorkspace } = require("../services/account");
+const { disconnectWorkspace } = require("../services/realtime");
 const { getUsage } = require("../services/usage");
 const { AppError, sha256 } = require("../utils");
 
@@ -239,6 +240,7 @@ router.patch(
       }
       return target;
     });
+    if (status === "suspended") await disconnectWorkspace(workspace.id);
     ctx.body = await workspaceDetail(workspace);
   },
 );
