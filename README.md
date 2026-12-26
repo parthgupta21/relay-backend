@@ -374,6 +374,8 @@ The limits are stored on the workspace and returned by `/auth/me`. `maxEndpoints
 
 ## API reference
 
+The full contract, with every field, limit, error and example, is in [`docs/openapi.yaml`](docs/openapi.yaml) (OpenAPI 3.1).
+
 Base path: `/api/v1`. Auth is a `relay_sid` session cookie (HttpOnly, SameSite=Lax, 7 days). `POST`, `PATCH` and `DELETE` also require the `Origin` header, when present, to match `APP_BASE_URL`. When `Origin` is absent, the request is rejected with `403` if `Sec-Fetch-Site` is `cross-site` or `same-site`; a missing header, `same-origin` and `none` pass. Every response carries `Cache-Control: no-store`. JSON bodies are limited to 100 KB.
 
 Endpoint, event, destination, delivery, usage and analytics routes also accept an API token as `Authorization: Bearer rly_...`. A token acts as the workspace owner. A request with a Bearer header and no cookie skips the `Origin` check. Token management, `/auth/me`, account deletion and the admin routes accept a session only, and answer `401` to a Bearer token. `POST /auth/logout` needs no authentication: it ends the session named by the cookie. A suspended or deleted workspace gets `403` on every other authenticated route, including `/auth/me`. Sessions are kept while a workspace is suspended, so reactivation restores access.
