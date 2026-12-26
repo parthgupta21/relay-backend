@@ -2,9 +2,11 @@ const Router = require("@koa/router");
 const { z } = require("zod");
 const { sequelize, Endpoint, Destination } = require("../models");
 const auth = require("../middleware/auth");
+const idempotency = require("../middleware/idempotency");
 const requireVerified = require("../middleware/requireVerified");
 const validate = require("../middleware/validate");
 const { checkUrl, SsrfError } = require("../services/ssrf");
+const { replayMissed } = require("../services/replay");
 const { BLOCKED_CUSTOM_HEADERS } = require("../services/outbound");
 const { AppError } = require("../utils");
 
@@ -149,6 +151,22 @@ router.post(
       signingSecret: Destination.encryptSecret(signingSecret),
     });
     ctx.body = { id: destination.publicId, signingSecret };
+  },
+);
+
+router.post(
+  "/destinations/:id/replay-missed",
+  requireVerified,
+  validate({ params: validate.idParams }),
+  idempotency,
+  async (ctx) => {
+    const destination = await Destination.getOwned(
+      ctx.state.workspace.id,
+      ctx.state.params.id,
+    );
+    const result = await replayMissed(ctx.state.workspace.id, destination);
+    ctx.status = 202;
+    ctx.body = result;
   },
 );
 
