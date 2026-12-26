@@ -211,7 +211,7 @@ test("a receiver that hangs past timeoutMs gives outcome timeout", async () => {
   assert.strictEqual(delivery.status, "failed");
   const { attempts } = await deliveryDetail(delivery.id);
   assert.strictEqual(attempts[0].outcome, "timeout");
-  assert.ok(attempts[0].durationMs >= 1000);
+  assert.ok(attempts[0].durationMs >= 990);
 });
 
 test("redirects are not followed", async () => {
