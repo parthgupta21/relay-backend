@@ -361,14 +361,14 @@ Production-only settings, in `.env.production.example`. They are read at use tim
 
 Optional knobs. They are read at use time and are not in `.env.example`:
 
-| Variable                  | Default   | Purpose                               |
-| ------------------------- | --------- | ------------------------------------- |
-| `RETRY_BASE_MS`           | `30000`   | Base delay for backoff.               |
-| `RETRY_CAP_MS`            | `3600000` | Maximum retry delay.                  |
-| `DESTINATION_CONCURRENCY` | `5`       | In-flight deliveries per destination. |
-| `WORKSPACE_CONCURRENCY`   | `20`      | In-flight deliveries per workspace.   |
-| `SWEEPER_INTERVAL_MS`     | `30000`   | Sweeper timer.                        |
-| `RETENTION_INTERVAL_MS`   | `3600000` | Retention purge timer.                |
+| Variable                  | Default    | Purpose                               |
+| ------------------------- | ---------- | ------------------------------------- |
+| `RETRY_BASE_MS`           | `30000`    | Base delay for backoff.               |
+| `RETRY_CAP_MS`            | `28800000` | Maximum retry delay.                  |
+| `DESTINATION_CONCURRENCY` | `5`        | In-flight deliveries per destination. |
+| `WORKSPACE_CONCURRENCY`   | `20`       | In-flight deliveries per workspace.   |
+| `SWEEPER_INTERVAL_MS`     | `30000`    | Sweeper timer.                        |
+| `RETENTION_INTERVAL_MS`   | `3600000`  | Retention purge timer.                |
 
 The limits are stored on the workspace and returned by `/auth/me`. `maxEndpoints`, `maxDestinations` and `maxBodyBytes` are checked when you create a resource or send a request. `maxEventsPerDay` and `maxEventsPerMonth` are enforced at ingest from the Redis counters. `retentionDays` drives the retention job.
 
@@ -654,8 +654,8 @@ Retry rules, from `services/delivery.js` and `utils/backoff.js`:
 | `3xx`, other `4xx`, SSRF blocked            | Not retryable. `failed` with `non_retryable` or `ssrf_blocked`. |
 | Attempts used up                            | `failed` with `exhausted`.                                      |
 
-- Default `maxAttempts` per destination is 8. Default request timeout is 10 000 ms. Connect timeout is 5 000 ms.
-- Delay before attempt `n` is `min(cap, base * 2^(n-2))` with equal jitter: half fixed, half random. Defaults are 30 s base and 1 h cap.
+- Default `maxAttempts` per destination is 16. This spreads retries over one to two days. Default request timeout is 10 000 ms. Connect timeout is 5 000 ms.
+- Delay before attempt `n` is `min(cap, base * 2^(n-2))` with equal jitter: half fixed, half random. Defaults are 30 s base and 8 h cap.
 - `Retry-After` (seconds or HTTP date) on `429` and `503` wins when it is longer, still capped.
 - A retry is a delayed BullMQ job `d{id}-a{n+1}`, added after the database commit.
 - Response bodies are read up to 64 KB, then the socket is destroyed.

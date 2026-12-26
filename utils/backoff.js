@@ -1,6 +1,6 @@
 const retryDelay = (attempt, retryAfterMs = 0) => {
   const base = Number(process.env.RETRY_BASE_MS) || 30000;
-  const cap = Number(process.env.RETRY_CAP_MS) || 3600000;
+  const cap = Number(process.env.RETRY_CAP_MS) || 28800000;
   const ceiling = Math.min(cap, base * 2 ** (attempt - 2));
   const jittered = ceiling / 2 + Math.random() * (ceiling / 2);
   return Math.min(cap, Math.max(jittered, retryAfterMs));
