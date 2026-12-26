@@ -16,8 +16,10 @@ const { recordUsage } = require("./usage");
 const { acquire, release } = require("./semaphore");
 const { retryDelay, parseRetryAfter } = require("../utils/backoff");
 const { deliveryAttempts, deliveryAttemptDuration } = require("./metrics");
+const { sendDestinationFailing } = require("./email");
 
 const LOCK_SECONDS = 60;
+const ALERT_AFTER_MS = 60 * 60 * 1000;
 
 const claim = async (deliveryId) => {
   const [claimed] = await Delivery.update(
@@ -87,6 +89,38 @@ const publishUpdate = ({ publicId, status, event, destination }) =>
     status,
   });
 
+const trackHealth = async (destination, succeeded) => {
+  const { id, failingSince } = destination;
+  if (succeeded) {
+    if (!failingSince) return;
+    await Destination.update(
+      { failingSince: null, alertedAt: null },
+      { where: { id } },
+    );
+    return;
+  }
+  if (!failingSince) {
+    await Destination.update(
+      { failingSince: new Date() },
+      { where: { id, failingSince: null } },
+    );
+    return;
+  }
+  const failingFor = Date.now() - failingSince.getTime();
+  if (destination.alertedAt || failingFor < ALERT_AFTER_MS) return;
+  const [alerted] = await Destination.update(
+    { alertedAt: new Date() },
+    { where: { id, alertedAt: null, failingSince } },
+  );
+  if (alerted !== 1) return;
+  const owner = await destination.endpoint.workspace.getOwner();
+  sendDestinationFailing(owner.email, {
+    destination: destination.name,
+    endpoint: destination.endpoint.name,
+    since: failingSince,
+  });
+};
+
 const recordAttempt = async (delivery, result) => {
   const settled = await sequelize.transaction(async (transaction) => {
     await DeliveryAttempt.create(
@@ -110,6 +144,9 @@ const recordAttempt = async (delivery, result) => {
   if (!settled) return;
   await recordUsage(delivery.destination.endpoint.workspace.id, "deliveries");
   await publishUpdate(delivery);
+  await trackHealth(delivery.destination, result.outcome === "success").catch(
+    (err) => console.warn("destination health failed", err.message),
+  );
   if (delivery.status === "retry_scheduled")
     await enqueueDeliveries([delivery]);
 };

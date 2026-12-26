@@ -40,6 +40,7 @@ test("destination CRUD, secret only on create and rotate", async () => {
       timeoutMs: 5000,
       maxAttempts: 16,
       isActive: true,
+      failingSince: null,
       createdAt: undefined,
     },
   );

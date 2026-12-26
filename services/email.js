@@ -42,3 +42,10 @@ exports.sendSignupAttempt = (to) =>
     "Sign-up attempt on your RELAY account",
     "Someone tried to sign up with this email address. If it was you, log in or reset your password instead. Otherwise ignore this message.",
   );
+
+exports.sendDestinationFailing = (to, { destination, endpoint, since }) =>
+  send(
+    to,
+    "A RELAY destination is failing",
+    `Deliveries to destination "${destination}" on endpoint "${endpoint}" have been failing since ${new Date(since).toISOString()}. RELAY keeps retrying. Check it at ${process.env.APP_BASE_URL}/app/endpoints.`,
+  );
