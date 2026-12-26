@@ -38,6 +38,8 @@ const Destination = sequelize.define(
       defaultValue: 8,
     },
     isActive: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
+    failingSince: { type: DataTypes.DATE(3), allowNull: true },
+    alertedAt: { type: DataTypes.DATE(3), allowNull: true },
   },
   {
     tableName: "destinations",
@@ -100,6 +102,7 @@ Destination.prototype.present = function () {
     timeoutMs: this.timeoutMs,
     maxAttempts: this.maxAttempts,
     isActive: this.isActive,
+    failingSince: this.failingSince ?? null,
     createdAt: this.createdAt,
   };
 };
