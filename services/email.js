@@ -49,3 +49,10 @@ exports.sendDestinationFailing = (to, { destination, endpoint, since }) =>
     "A RELAY destination is failing",
     `Deliveries to destination "${destination}" on endpoint "${endpoint}" have been failing since ${new Date(since).toISOString()}. RELAY keeps retrying. Check it at ${process.env.APP_BASE_URL}/app/endpoints.`,
   );
+
+exports.sendDestinationPaused = (to, { destination, endpoint, since }) =>
+  send(
+    to,
+    "A RELAY destination was paused",
+    `Destination "${destination}" on endpoint "${endpoint}" has been failing since ${new Date(since).toISOString()}, so RELAY paused it. New events are still stored but are not delivered to it. Fix the receiver, then turn it back on at ${process.env.APP_BASE_URL}/app/endpoints.`,
+  );

@@ -113,7 +113,12 @@ router.patch(
     );
     const { url } = ctx.state.body;
     if (url && url !== destination.url) await assertUrlAllowed(url);
-    await destination.update(ctx.state.body);
+    const update = { ...ctx.state.body };
+    if (update.isActive && !destination.isActive) {
+      update.failingSince = null;
+      update.alertedAt = null;
+    }
+    await destination.update(update);
     ctx.body = destination.present();
   },
 );

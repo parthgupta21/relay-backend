@@ -660,6 +660,7 @@ Retry rules, from `services/delivery.js` and `utils/backoff.js`:
 - A retry is a delayed BullMQ job `d{id}-a{n+1}`, added after the database commit.
 - Response bodies are read up to 64 KB, then the socket is destroyed.
 - If deliveries to a destination fail for an hour without a success, the workspace owner gets one alert email. The next success re-arms the alert.
+- A destination is paused after failing for two days, at least a day after the alert email. New events are stored but not delivered to it. Turning it back on resets this.
 - Redirects are not followed. `3xx` is treated as non-retryable.
 - The sweeper runs every 30 s and walks every due delivery in batches of 500:
   - `pending` or `retry_scheduled` with `next_attempt_at` older than 60 s are enqueued again.
