@@ -11,7 +11,7 @@ const {
 const rateLimit = require("../middleware/rateLimit");
 const { enqueueDeliveries } = require("../services/queue");
 const { publish } = require("../services/realtime");
-const { limitIngest, recordUsage } = require("../services/usage");
+const { limitIngest, reserveEvent } = require("../services/usage");
 const { AppError, ipToBytes } = require("../utils");
 
 const REDACTED_HEADERS = ["authorization", "proxy-authorization", "cookie"];
@@ -65,6 +65,7 @@ router.all("/h/:slug{/*rest}", async (ctx) => {
     ? ctx.get(endpoint.idempotencyHeader).slice(0, 255) || null
     : null;
 
+  const releaseQuota = await reserveEvent(endpoint);
   try {
     const { event, deliveries } = await sequelize.transaction(
       async (transaction) => {
@@ -104,7 +105,6 @@ router.all("/h/:slug{/*rest}", async (ctx) => {
         return { event, deliveries };
       },
     );
-    await recordUsage(endpoint.workspaceId, "events");
     await publish(endpoint.workspace.id, "event.created", {
       endpointId: endpoint.publicId,
       eventId: event.publicId,
@@ -112,6 +112,7 @@ router.all("/h/:slug{/*rest}", async (ctx) => {
     if (deliveries.length) await enqueueDeliveries(deliveries);
     ctx.body = { id: event.publicId, duplicate: false };
   } catch (err) {
+    await releaseQuota();
     if (!(err instanceof UniqueConstraintError) || !idempotencyKey) throw err;
     const existing = await Event.findOne({
       where: { endpointId: endpoint.id, idempotencyKey },
