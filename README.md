@@ -447,13 +447,14 @@ Register, verify-email, resend-verification, login, forgot-password and reset-pa
 
 ### Destinations
 
-| Method | Path                              | Auth     | Purpose                                                                          |
-| ------ | --------------------------------- | -------- | -------------------------------------------------------------------------------- |
-| GET    | `/endpoints/:id/destinations`     | session  | List destinations.                                                               |
-| POST   | `/endpoints/:id/destinations`     | verified | Create a destination. Returns the signing secret once. Checks `maxDestinations`. |
-| PATCH  | `/destinations/:id`               | session  | Update name, URL, timeout, headers or active flag.                               |
-| DELETE | `/destinations/:id`               | session  | Soft delete.                                                                     |
-| POST   | `/destinations/:id/rotate-secret` | session  | Issue a new signing secret. Returned once.                                       |
+| Method | Path                              | Auth           | Purpose                                                                                                                       |
+| ------ | --------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/endpoints/:id/destinations`     | session        | List destinations.                                                                                                            |
+| POST   | `/endpoints/:id/destinations`     | verified       | Create a destination. Returns the signing secret once. Checks `maxDestinations`.                                              |
+| PATCH  | `/destinations/:id`               | session        | Update name, URL, timeout, headers or active flag.                                                                            |
+| DELETE | `/destinations/:id`               | session        | Soft delete.                                                                                                                  |
+| POST   | `/destinations/:id/rotate-secret` | session        | Issue a new signing secret. Returned once.                                                                                    |
+| POST   | `/destinations/:id/replay-missed` | verified, idem | Replay every missed event to this destination. `202` with `replayed` and `hasMore`. `429 RATE_LIMITED` over its hourly quota. |
 
 ### Deliveries
 
@@ -671,6 +672,7 @@ Retry rules, from `services/delivery.js` and `utils/backoff.js`:
   - For a workspace with status `deleted`, all events are deleted regardless of age, then its endpoints.
   - Expired sessions and used or expired email tokens are deleted. These two deletes are single statements, not batched.
 - Replay quota is 100 deliveries per workspace per UTC hour. Over it, the answer is `429 RATE_LIMITED` with `Retry-After` set to the seconds until the next hour, and nothing is created. One event replay to several destinations costs one per destination.
+- Missed replay has its own quota: up to 1 000 events per call and 5 000 events per workspace per UTC hour.
 - The worker closes its queue, timers and database on `SIGTERM` and `SIGINT`. The API process does the same on `SIGTERM` and forces exit after 10 seconds.
 
 Other known gaps are tracked in [`memory.md`](memory.md). See also [Known limitations](#known-limitations).
