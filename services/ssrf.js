@@ -70,4 +70,30 @@ const pinnedLookup =
       ? callback(null, [{ address, family }])
       : callback(null, address, family);
 
-module.exports = { SsrfError, DnsError, checkUrl, pinnedLookup };
+const PARENT_SEGMENT = /(^|[\\/])\.\.([\\/]|$)/;
+
+const decodePath = (path) => {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+};
+
+const addCapturedPath = (base, { path, queryString }) => {
+  const url = new URL(base);
+  if (PARENT_SEGMENT.test(decodePath(path)))
+    throw new SsrfError("The captured path leaves the destination URL");
+  if (path !== "/") url.pathname = url.pathname.replace(/\/+$/, "") + path;
+  if (queryString)
+    url.search = url.search ? `${url.search}&${queryString}` : queryString;
+  return url;
+};
+
+module.exports = {
+  SsrfError,
+  DnsError,
+  checkUrl,
+  pinnedLookup,
+  addCapturedPath,
+};

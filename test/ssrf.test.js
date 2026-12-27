@@ -2,7 +2,12 @@ const { test, beforeEach } = require("node:test");
 const assert = require("node:assert");
 
 const modulePath = require.resolve("../services/ssrf");
-const { checkUrl, SsrfError, DnsError } = require("../services/ssrf");
+const {
+  checkUrl,
+  SsrfError,
+  DnsError,
+  addCapturedPath,
+} = require("../services/ssrf");
 
 beforeEach(() => {
   process.env.SSRF_ALLOWLIST = "";
@@ -92,6 +97,69 @@ test("a RELAY ingest hostname is rejected, with or without a trailing dot", asyn
     if (previous === undefined) delete process.env.HOOKS_BASE_URL;
     else process.env.HOOKS_BASE_URL = previous;
   }
+});
+
+test("the captured path is added under the destination path only", () => {
+  assert.strictEqual(
+    addCapturedPath("https://api.example.com/hooks/", {
+      path: "/stripe/v1",
+      queryString: "a=1",
+    }).href,
+    "https://api.example.com/hooks/stripe/v1?a=1",
+  );
+  assert.strictEqual(
+    addCapturedPath("https://api.example.com/in?key=k", {
+      path: "/",
+      queryString: "a=1",
+    }).href,
+    "https://api.example.com/in?key=k&a=1",
+  );
+  assert.strictEqual(
+    addCapturedPath("https://api.example.com/in?key=k", {
+      path: "/",
+      queryString: null,
+    }).href,
+    "https://api.example.com/in?key=k",
+  );
+  assert.strictEqual(
+    addCapturedPath("https://api.example.com/hooks/", {
+      path: "//evil.example/x",
+      queryString: null,
+    }).hostname,
+    "api.example.com",
+  );
+});
+
+test("a captured path with a parent segment is refused", () => {
+  for (const path of [
+    "/../admin",
+    "/a/../../admin",
+    "/%2e%2e/admin",
+    "/..%2fadmin",
+    "/a%2F..%2Fadmin",
+    "/..\\admin",
+    "/%2E%2E%5Cadmin",
+    "/..",
+  ])
+    assert.throws(
+      () =>
+        addCapturedPath("https://api.example.com/hooks/", {
+          path,
+          queryString: null,
+        }),
+      SsrfError,
+      path,
+    );
+});
+
+test("a captured path that only looks like a parent segment is allowed", () => {
+  for (const path of ["/a..b", "/...", "/100%"])
+    assert.doesNotThrow(() =>
+      addCapturedPath("https://api.example.com/hooks/", {
+        path,
+        queryString: null,
+      }),
+    );
 });
 
 test("checkUrl works when HOOKS_BASE_URL is unset", async () => {
