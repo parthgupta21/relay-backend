@@ -38,9 +38,11 @@ test("endpoint CRUD", async () => {
     "id",
     "idempotencyHeader",
     "isActive",
+    "lastRefusedAt",
     "name",
     "slug",
     "url",
+    "verification",
   ]);
 
   const patched = await agent

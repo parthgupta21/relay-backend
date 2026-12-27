@@ -107,6 +107,7 @@ info:
     | Status | Code | When |
     | --- | --- | --- |
     | 401 | `UNAUTHENTICATED` | No valid session or API token, or at login a wrong email or password, or an email that is not verified. |
+    | 401 | `INVALID_SIGNATURE` | Capture route only: the endpoint checks signatures, and this request has none or a wrong one. |
     | 403 | `FORBIDDEN` | Origin not allowed, workspace not active, the route needs an operator, or an operator tries to delete their own account. |
     | 403 | `EMAIL_NOT_VERIFIED` | The operation needs a verified email. |
     | 404 | `NOT_FOUND` | Unknown route, or a record that does not exist in your workspace. On capture: unknown slug, endpoint turned off, or workspace not active. |
@@ -2498,6 +2499,8 @@ paths:
                         url: http://localhost:3000/h/EXAMPLEslug0000000000000,
                         isActive: true,
                         idempotencyHeader: x-event-id,
+                        verification: null,
+                        lastRefusedAt: null,
                         eventCount24h: 12,
                         createdAt: 2026-01-01T00:00:00.000Z,
                       },
@@ -2549,6 +2552,8 @@ paths:
                     Name of the request header that holds the sender's own unique id for a webhook, for example
                     `x-event-id`. Trimmed and changed to lowercase. When set, a second request with the same
                     value is not stored again. See the capture operation.
+                verification:
+                  $ref: "#/components/schemas/VerificationInput"
             examples:
               simple:
                 value: { name: Payments }
@@ -2574,6 +2579,8 @@ paths:
                       url: http://localhost:3000/h/EXAMPLEslug0000000000000,
                       isActive: true,
                       idempotencyHeader: x-event-id,
+                      verification: null,
+                      lastRefusedAt: null,
                       eventCount24h: 0,
                       createdAt: 2026-01-01T00:00:00.000Z,
                     }
@@ -2671,6 +2678,8 @@ paths:
                       url: http://localhost:3000/h/EXAMPLEslug0000000000000,
                       isActive: true,
                       idempotencyHeader: x-event-id,
+                      verification: null,
+                      lastRefusedAt: null,
                       eventCount24h: 12,
                       createdAt: 2026-01-01T00:00:00.000Z,
                     }
@@ -2729,6 +2738,11 @@ paths:
                     Name of the request header that holds the sender's own unique id for a webhook, for example
                     `x-event-id`. Trimmed and changed to lowercase. When set, a second request with the same
                     value is not stored again. See the capture operation. Send `null` to turn it off.
+                verification:
+                  description: Send `null` to turn the check off. This also clears `lastRefusedAt`.
+                  oneOf:
+                    - $ref: "#/components/schemas/VerificationInput"
+                    - type: "null"
             examples:
               turnOff:
                 value: { isActive: false }
@@ -2754,6 +2768,8 @@ paths:
                       url: http://localhost:3000/h/EXAMPLEslug0000000000000,
                       isActive: false,
                       idempotencyHeader: x-event-id,
+                      verification: null,
+                      lastRefusedAt: null,
                       eventCount24h: 12,
                       createdAt: 2026-01-01T00:00:00.000Z,
                     }
@@ -2876,6 +2892,8 @@ paths:
                       url: http://localhost:3000/h/EXAMPLEslug0000000000000,
                       isActive: true,
                       idempotencyHeader: x-event-id,
+                      verification: null,
+                      lastRefusedAt: null,
                       eventCount24h: 12,
                       createdAt: 2026-01-01T00:00:00.000Z,
                     }
@@ -4203,6 +4221,9 @@ paths:
         value is compared exactly: `AbC` and `abc` are different values. The memory lasts as long as the
         first event is kept (`retentionDays`).
 
+        **Signatures.** If the endpoint has a `verification`, a request without a valid signature answers
+        `401 INVALID_SIGNATURE`. Nothing is stored or forwarded, and it does not count toward the quota.
+
         **Loops.** A request with an `X-Relay-Delivery-Id` header is itself a RELAY delivery. It is
         stored but not forwarded, so two endpoints cannot send to each other forever.
 
@@ -4224,6 +4245,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/Captured"
+        "401":
+          $ref: "#/components/responses/CaptureUnsigned"
         "404":
           $ref: "#/components/responses/CaptureNotFound"
         "413":
@@ -4247,6 +4270,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/Captured"
+        "401":
+          $ref: "#/components/responses/CaptureUnsigned"
         "404":
           $ref: "#/components/responses/CaptureNotFound"
         "413":
@@ -4279,6 +4304,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/Captured"
+        "401":
+          $ref: "#/components/responses/CaptureUnsigned"
         "404":
           $ref: "#/components/responses/CaptureNotFound"
         "413":
@@ -4311,6 +4338,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/Captured"
+        "401":
+          $ref: "#/components/responses/CaptureUnsigned"
         "404":
           $ref: "#/components/responses/CaptureNotFound"
         "413":
@@ -4334,6 +4363,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/Captured"
+        "401":
+          $ref: "#/components/responses/CaptureUnsigned"
         "404":
           $ref: "#/components/responses/CaptureNotFound"
         "413":
@@ -4357,6 +4388,11 @@ paths:
       responses:
         "200":
           description: The request is stored, or it was already stored.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+        "401":
+          description: The signature is missing or wrong.
           headers:
             X-Request-Id:
               $ref: "#/components/headers/XRequestId"
@@ -4451,6 +4487,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/Captured"
+        "401":
+          $ref: "#/components/responses/CaptureUnsigned"
         "404":
           $ref: "#/components/responses/CaptureNotFound"
         "413":
@@ -4474,6 +4512,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/Captured"
+        "401":
+          $ref: "#/components/responses/CaptureUnsigned"
         "404":
           $ref: "#/components/responses/CaptureNotFound"
         "413":
@@ -4506,6 +4546,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/Captured"
+        "401":
+          $ref: "#/components/responses/CaptureUnsigned"
         "404":
           $ref: "#/components/responses/CaptureNotFound"
         "413":
@@ -4538,6 +4580,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/Captured"
+        "401":
+          $ref: "#/components/responses/CaptureUnsigned"
         "404":
           $ref: "#/components/responses/CaptureNotFound"
         "413":
@@ -4561,6 +4605,8 @@ paths:
       responses:
         "200":
           $ref: "#/components/responses/Captured"
+        "401":
+          $ref: "#/components/responses/CaptureUnsigned"
         "404":
           $ref: "#/components/responses/CaptureNotFound"
         "413":
@@ -4584,6 +4630,11 @@ paths:
       responses:
         "200":
           description: The request is stored, or it was already stored.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+        "401":
+          description: The signature is missing or wrong.
           headers:
             X-Request-Id:
               $ref: "#/components/headers/XRequestId"
@@ -5639,6 +5690,26 @@ components:
                       requestId: 3f0c8f0e-0000-4000-8000-000000000001,
                     },
                 }
+    CaptureUnsigned:
+      description: The endpoint checks signatures, and this request has none or a wrong one. The event is not stored.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/XRequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            unsigned:
+              value:
+                {
+                  error:
+                    {
+                      code: INVALID_SIGNATURE,
+                      message: The webhook signature is missing or wrong,
+                      requestId: 3f0c8f0e-0000-4000-8000-000000000001,
+                    },
+                }
     CaptureFailed:
       description: An unexpected error. The event is not stored.
       headers:
@@ -5692,6 +5763,7 @@ components:
               description: Stable name of the error. Use this in code.
               enum:
                 - UNAUTHENTICATED
+                - INVALID_SIGNATURE
                 - FORBIDDEN
                 - EMAIL_NOT_VERIFIED
                 - NOT_FOUND
@@ -5867,6 +5939,124 @@ components:
               type: string
               description: The secret value for the `Authorization` header. Shown only this once.
               pattern: ^rly_[A-Za-z0-9_-]{43}$
+    VerificationSecret:
+      type: string
+      description: The signing secret from the sender's settings. Stored encrypted and never returned.
+      minLength: 8
+      maxLength: 500
+    VerificationInput:
+      description: |-
+        Refuse captured requests that do not carry a valid HMAC-SHA256 signature of the raw body.
+      oneOf:
+        - type: object
+          title: stripe
+          description: Checks `stripe-signature`. The timestamp in it may be at most 5 minutes off.
+          additionalProperties: false
+          required:
+            - type
+            - secret
+          properties:
+            type:
+              type: string
+              const: stripe
+            secret:
+              $ref: "#/components/schemas/VerificationSecret"
+        - type: object
+          title: github
+          description: Checks `x-hub-signature-256`.
+          additionalProperties: false
+          required:
+            - type
+            - secret
+          properties:
+            type:
+              type: string
+              const: github
+            secret:
+              $ref: "#/components/schemas/VerificationSecret"
+        - type: object
+          title: shopify
+          description: Checks `x-shopify-hmac-sha256`.
+          additionalProperties: false
+          required:
+            - type
+            - secret
+          properties:
+            type:
+              type: string
+              const: shopify
+            secret:
+              $ref: "#/components/schemas/VerificationSecret"
+        - type: object
+          title: razorpay
+          description: Checks `x-razorpay-signature`.
+          additionalProperties: false
+          required:
+            - type
+            - secret
+          properties:
+            type:
+              type: string
+              const: razorpay
+            secret:
+              $ref: "#/components/schemas/VerificationSecret"
+        - type: object
+          title: hmac
+          description: Checks a header you name, for any other sender.
+          additionalProperties: false
+          required:
+            - type
+            - secret
+            - header
+            - encoding
+          properties:
+            type:
+              type: string
+              const: hmac
+            secret:
+              $ref: "#/components/schemas/VerificationSecret"
+            header:
+              type: string
+              description: The header with the signature. Changed to lowercase. `authorization`, `proxy-authorization` and `cookie` are refused.
+              minLength: 1
+              maxLength: 100
+            encoding:
+              type: string
+              enum:
+                - hex
+                - base64
+            prefix:
+              type: string
+              description: Text before the signature in the header, such as `sha256=`.
+              maxLength: 50
+    Verification:
+      type:
+        - object
+        - "null"
+      description: How signatures are checked, without the secret. `null` when off.
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum:
+            - stripe
+            - github
+            - shopify
+            - razorpay
+            - hmac
+        header:
+          type: string
+          description: Only for `hmac`.
+        encoding:
+          type: string
+          description: Only for `hmac`.
+          enum:
+            - hex
+            - base64
+        prefix:
+          type: string
+          description: Only for `hmac`, when set.
     EndpointCreated:
       type: object
       description: An endpoint as the create call returns it.
@@ -5876,6 +6066,8 @@ components:
         - slug
         - url
         - isActive
+        - verification
+        - lastRefusedAt
         - eventCount24h
         - createdAt
       properties:
@@ -5902,6 +6094,14 @@ components:
             - string
             - "null"
           description: Header used to remove duplicates. `null` when off. Left out of the create response, instead of `null`, when you did not set it.
+        verification:
+          $ref: "#/components/schemas/Verification"
+        lastRefusedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: Last time a request was refused for its signature, updated at most once a minute. `null` means never.
         eventCount24h:
           type: integer
           description: Events received in the last 24 hours.
