@@ -692,6 +692,19 @@ Retry rules, from `services/delivery.js` and `utils/backoff.js`:
 
 Other known gaps are tracked in [`memory.md`](memory.md). See also [Known limitations](#known-limitations).
 
+## Receive events on your own machine
+
+`scripts/listen.js` fetches the new events of an endpoint and sends them to a server on your computer, so no tunnel is needed.
+
+```bash
+RELAY_TOKEN=rly_... npm run listen -- ep_... http://localhost:3001/webhooks --api https://relay.example.com
+```
+
+- Create the API token in the web app. It is read only from `RELAY_TOKEN`, so it does not end up in your shell history as an argument.
+- The captured path and query string are added to the local URL. The method, headers and body stay the same, except the headers that RELAY does not store or forward.
+- It starts with events captured from now on, asks once a second, and prints one line per event. Nothing is retried. Stop it with Ctrl+C.
+- `--api` defaults to `RELAY_API_URL` or `http://localhost:3000`. The script needs only Node 22 and works outside this repository too.
+
 ## Observability
 
 **Metrics.** Set `METRICS_PORT` to start a second, private HTTP server in the API, ingest and worker processes. It is off when the variable is empty. It serves:
