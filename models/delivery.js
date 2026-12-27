@@ -90,6 +90,7 @@ Delivery.prototype.present = function () {
     status: this.status,
     failureReason: this.failureReason,
     attemptCount: this.attemptCount,
+    maxAttempts: this.destination.maxAttempts,
     lastStatus: this.lastStatus,
     nextAttemptAt: this.nextAttemptAt,
     completedAt: this.completedAt,
