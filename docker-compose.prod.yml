@@ -41,6 +41,25 @@ services:
       timeout: 5s
       retries: 20
 
+  backup:
+    image: mysql:8.4
+    restart: unless-stopped
+    entrypoint: ["/bin/bash", "/usr/local/bin/backup.sh"]
+    command: ["loop"]
+    environment:
+      DB_HOST: mysql
+      DB_NAME: ${DB_NAME}
+      DB_USERNAME: ${DB_USERNAME}
+      MYSQL_PWD: ${DB_PASSWORD}
+      BACKUP_KEEP: ${BACKUP_KEEP:-7}
+      BACKUP_HOUR_UTC: ${BACKUP_HOUR_UTC:-2}
+    volumes:
+      - ./docker/backup.sh:/usr/local/bin/backup.sh:ro
+      - backups:/backups
+    depends_on:
+      mysql:
+        condition: service_healthy
+
   redis:
     image: redis:7
     restart: unless-stopped
@@ -143,3 +162,4 @@ networks:
 volumes:
   mysql_data:
   redis_data:
+  backups:

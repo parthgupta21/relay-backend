@@ -752,6 +752,7 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 | --------- | ---------------------------------------------------- | ------------------------------------------------------------- |
 | `mysql`   | `mysql:8.4`, volume `mysql_data`                     | Database.                                                     |
 | `redis`   | `redis:7`, AOF on, `noeviction`, volume `redis_data` | Queue, counters, idempotency keys and pub/sub.                |
+| `backup`  | `mysql:8.4`, volume `backups`                        | Nightly database backup.                                      |
 | `migrate` | backend image, `npm run migrate`                     | One-shot. The API services wait for it to finish.             |
 | `api`     | backend image, `ROLE=app`                            | `/api/v1` and Socket.IO. One replica only.                    |
 | `ingest`  | backend image, `ROLE=ingest`                         | `/h/*` only.                                                  |
@@ -806,8 +807,26 @@ nginx trusts the client IP only from the tunnel's fixed address `172.30.0.10` in
 
 ### Backups
 
-- MySQL: `mysqldump` of the `relay` database, or a snapshot of the `mysql_data` volume.
-- Redis: the AOF file in the `redis_data` volume. It holds queued jobs, idempotency keys and usage counters.
+The `backup` service dumps MySQL every night at `BACKUP_HOUR_UTC` (default 2) into the `backups` volume and keeps the newest `BACKUP_KEEP` files (default 7). A dump is kept only if it is complete, and a failed run never deletes an older one.
+
+```bash
+alias relay="docker compose -f docker-compose.prod.yml --env-file .env.production"
+relay exec backup bash /usr/local/bin/backup.sh run     # back up now
+relay exec backup bash /usr/local/bin/backup.sh verify  # restore the newest backup into a private MySQL and count the rows
+relay cp backup:/backups ./backups              # copy the files out
+```
+
+- **Copy the files to another machine.** The volume is on the same disk as the database, so it does not survive the loss of the server.
+- **Store `RELAY_ENCRYPTION_KEY` separately.** Signing secrets in a backup cannot be read without it.
+- The files hold captured events and email addresses. Treat them like the database.
+- To restore after losing the server: start only `mysql` and `backup` on the new one, copy a file into the volume with `relay cp`, load it with the command below, then start the rest with `relay up -d`.
+
+```bash
+relay exec -T backup sh -c 'zcat "$(ls /backups/relay-*.sql.gz | tail -n 1)"' |
+  relay exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u"$MYSQL_USER" "$MYSQL_DATABASE"'
+```
+
+- Redis: the AOF file in the `redis_data` volume holds queued jobs, replay keys and usage counters. It is not in the backup. After a restore the sweeper queues open deliveries again.
 
 ### CI and deploy
 
