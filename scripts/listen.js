@@ -28,6 +28,8 @@ const REFUSED = {
   404: "Endpoint not found",
 };
 
+const PARENT_SEGMENT = /(^|[\\/])\.\.([\\/]|$)/;
+
 const printable = (text) => String(text).replace(/[\x00-\x1f\x7f-\x9f]/g, "?");
 
 const forward = (event, target) =>
@@ -35,6 +37,12 @@ const forward = (event, target) =>
     const startedAt = Date.now();
     const finish = (result) =>
       resolve({ ...result, ms: Date.now() - startedAt });
+    if (
+      PARENT_SEGMENT.test(
+        event.path.replace(/%(2e|2f|5c)/gi, decodeURIComponent),
+      )
+    )
+      return finish({ error: "not sent, the path contains .." });
     const { protocol, hostname, port, pathname, search } = new URL(target);
     const path =
       event.path === "/" ? pathname : pathname.replace(/\/+$/, "") + event.path;

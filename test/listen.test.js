@@ -99,6 +99,30 @@ test("later events arrive in order and intact, earlier ones do not", async () =>
   assert.strictEqual(first.headers.cookie, undefined);
 });
 
+test("a path that climbs above the local URL is not sent", async () => {
+  const { lines, stop } = await start();
+  const captureRaw = (path) =>
+    new Promise((resolve, reject) =>
+      http
+        .request(`${api}/`, { method: "POST", path }, (res) => {
+          res.resume();
+          res.on("end", () => resolve(res.statusCode));
+        })
+        .on("error", reject)
+        .end(),
+    );
+  for (const path of ["/../admin", "/%2e%2e/admin/%zz"])
+    assert.strictEqual(await captureRaw(`/h/${endpoint.slug}/x${path}`), 200);
+  await capture("/fine");
+  await until(() => lines.length === 4);
+  await stop();
+  assert.deepStrictEqual(
+    receiver.requests.map(({ url }) => url),
+    ["/local/fine?k=1"],
+  );
+  assert.strictEqual(lines.filter((l) => l.includes("not sent")).length, 2);
+});
+
 test("a local server that is down is reported and the next event is still tried", async () => {
   const { lines, stop } = await start({ target: "http://127.0.0.1:1/x" });
   await capture("/a", { body: "a" });
