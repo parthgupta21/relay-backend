@@ -4698,10 +4698,8 @@ webhooks:
         body, byte for byte, with one exception below. The URL is exactly your destination URL: the captured path and query
         string are not added.
 
-        **A body on `GET`, `HEAD` or `DELETE` does not arrive.** RELAY stores it, but forwards the request
-        without `Content-Length` and `Transfer-Encoding`. Your server then sees an empty body, so the signature
-        does not match. Many servers, Node included, answer `400`, and the delivery fails without a retry. Read
-        the body with `GET /api/v1/events/{id}/body` instead. `POST`, `PUT` and `PATCH` are not affected.
+        **A body on `GET`, `HEAD` or `DELETE` is sent too**, with a `Content-Length`. Some servers and
+        frameworks ignore or refuse a body on these methods. The signature always covers the body that was sent.
 
         **Headers**
 
