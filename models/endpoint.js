@@ -19,6 +19,9 @@ const Endpoint = sequelize.define(
     slug: { type: DataTypes.CHAR(24), allowNull: false, unique: true },
     isActive: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
     idempotencyHeader: { type: DataTypes.STRING(100), allowNull: true },
+    verification: { type: DataTypes.JSON, allowNull: true },
+    verificationSecret: { type: DataTypes.BLOB, allowNull: true },
+    lastRefusedAt: { type: DataTypes.DATE(3), allowNull: true },
     createdAt: DataTypes.DATE(3),
   },
   {
@@ -71,6 +74,8 @@ Endpoint.prototype.present = function (eventCount24h = 0) {
     url: `${process.env.HOOKS_BASE_URL}/h/${this.slug}`,
     isActive: this.isActive,
     idempotencyHeader: this.idempotencyHeader,
+    verification: this.verification ?? null,
+    lastRefusedAt: this.lastRefusedAt ?? null,
     eventCount24h,
     createdAt: this.createdAt,
   };

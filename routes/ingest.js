@@ -1,6 +1,6 @@
 const Router = require("@koa/router");
 const { getRawBody } = require("raw-body");
-const { UniqueConstraintError } = require("sequelize");
+const { Op, UniqueConstraintError } = require("sequelize");
 const {
   sequelize,
   Endpoint,
@@ -13,6 +13,8 @@ const { enqueueDeliveries } = require("../services/queue");
 const { publish } = require("../services/realtime");
 const { limitIngest, reserveEvent } = require("../services/usage");
 const { matchesFilter } = require("../utils/filter");
+const { decryptSecret } = require("../utils/secretBox");
+const { isSigned } = require("../utils/webhookSignature");
 const { AppError, ipToBytes, sha256 } = require("../utils");
 
 const REDACTED_HEADERS = ["authorization", "proxy-authorization", "cookie"];
@@ -61,6 +63,33 @@ router.all("/h/:slug{/*rest}", async (ctx) => {
       throw new AppError("PAYLOAD_TOO_LARGE", 413, "Payload too large");
     throw err;
   });
+
+  if (
+    endpoint.verification &&
+    !isSigned(
+      endpoint.verification,
+      decryptSecret(endpoint.verificationSecret),
+      ctx.headers,
+      raw,
+    )
+  ) {
+    await Endpoint.update(
+      { lastRefusedAt: new Date() },
+      {
+        where: {
+          id: endpoint.id,
+          lastRefusedAt: {
+            [Op.or]: [null, { [Op.lt]: new Date(Date.now() - 60000) }],
+          },
+        },
+      },
+    );
+    throw new AppError(
+      "INVALID_SIGNATURE",
+      401,
+      "The webhook signature is missing or wrong",
+    );
+  }
 
   const contentType = ctx.get("content-type") || null;
   let bodyJson = null;

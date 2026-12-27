@@ -57,6 +57,7 @@ RELAY sits in front of your server. Senders post to a stable RELAY URL and get a
 - Stable public ingest URL per endpoint: `/h/:slug`, any HTTP method, any sub-path.
 - Body stored as raw bytes, byte-exact, so sender signatures still verify downstream.
 - Optional per-endpoint idempotency header (for example `x-github-delivery`). Repeats are captured once and answered with `duplicate: true`.
+- Optional signature check per endpoint (Stripe, GitHub, Shopify, Razorpay or any HMAC-SHA256 header). A request without a valid signature gets `401` and is not stored.
 - Per-workspace body size limit, with `413` above it.
 - Per-endpoint rate limit and per-workspace daily and monthly event quotas, with `429` and `Retry-After`.
 
