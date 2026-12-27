@@ -2937,6 +2937,18 @@ paths:
             minLength: 1
             maxLength: 10
           example: POST
+        - name: search
+          in: query
+          description: |-
+            Only events that contain this text in the body or the path, or whose duplicate-check key is exactly
+            this text. The body is compared byte by byte, so letter case matters there. One request looks
+            through at most 1000 events or 32 MB of bodies, so a page can have fewer items than `limit`, or
+            none, and still have a `nextCursor`. Follow it until it is `null`.
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 200
+          example: order_4821
       responses:
         "200":
           description: One page of events.

@@ -445,7 +445,7 @@ Register, verify-email, resend-verification, login, forgot-password and reset-pa
 
 | Method | Path                    | Auth           | Purpose                                                                                                                                                                |
 | ------ | ----------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/endpoints/:id/events` | session        | List events. Query: `limit`, `cursor`, `method`. Cursor is opaque.                                                                                                     |
+| GET    | `/endpoints/:id/events` | session        | List events. Query: `limit`, `cursor`, `method`, `search`. Cursor is opaque.                                                                                           |
 | GET    | `/events/:id`           | session        | Event detail with its deliveries.                                                                                                                                      |
 | GET    | `/events/:id/body`      | session        | Download the raw body as an attachment.                                                                                                                                |
 | POST   | `/events/:id/replay`    | verified, idem | Replay to the listed `destinationIds`, or to every active destination of the endpoint when omitted. `202` with `deliveries`. `429 RATE_LIMITED` over the hourly quota. |

@@ -1,7 +1,13 @@
 const Router = require("@koa/router");
 const { Op } = require("sequelize");
 const { z } = require("zod");
-const { Endpoint, Event, Delivery, Destination } = require("../models");
+const {
+  sequelize,
+  Endpoint,
+  Event,
+  Delivery,
+  Destination,
+} = require("../models");
 const auth = require("../middleware/auth");
 const idempotency = require("../middleware/idempotency");
 const requireVerified = require("../middleware/requireVerified");
@@ -36,6 +42,38 @@ const encodeCursor = (event) =>
     }),
   ).toString("base64url");
 
+const SEARCH_EVENTS = 1000;
+const SEARCH_BYTES = 32 * 1024 * 1024;
+const NEWEST_FIRST = [
+  ["receivedAt", "DESC"],
+  ["id", "DESC"],
+];
+
+const searchWindow = async (where) => {
+  const events = await Event.findAll({
+    where,
+    attributes: ["id", "receivedAt", "bodySize"],
+    order: NEWEST_FIRST,
+    limit: SEARCH_EVENTS,
+  });
+  let bytes = 0;
+  const window = events.filter(({ bodySize }, i) => {
+    bytes += bodySize;
+    return i === 0 || bytes <= SEARCH_BYTES;
+  });
+  const isLast =
+    window.length === events.length && events.length < SEARCH_EVENTS;
+  return {
+    ids: window.map(({ id }) => id),
+    next: isLast ? null : window.at(-1),
+  };
+};
+
+const contains = (column, text) =>
+  sequelize.where(sequelize.fn("INSTR", sequelize.col(column), text), {
+    [Op.gt]: 0,
+  });
+
 const listQuery = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   cursor: z
@@ -44,6 +82,7 @@ const listQuery = z.object({
     .refine(Boolean, "Invalid cursor")
     .optional(),
   method: z.string().trim().toUpperCase().min(1).max(10).optional(),
+  search: z.string().min(2).max(200).optional(),
 });
 
 router.get(
@@ -54,7 +93,7 @@ router.get(
       ctx.state.workspace.id,
       ctx.state.params.id,
     );
-    const { limit, cursor, method } = ctx.state.query;
+    const { limit, cursor, method, search } = ctx.state.query;
     const where = { endpointId: endpoint.id };
     if (method) where.method = method;
     if (cursor)
@@ -62,8 +101,18 @@ router.get(
         { receivedAt: { [Op.lt]: cursor.receivedAt } },
         { receivedAt: cursor.receivedAt, id: { [Op.lt]: cursor.id } },
       ];
+    const window = search && (await searchWindow(where));
     const rows = await Event.findAll({
-      where,
+      where: search
+        ? {
+            id: window.ids,
+            [Op.or]: [
+              contains("body", search),
+              contains("path", search),
+              { idempotencyKey: search },
+            ],
+          }
+        : where,
       attributes: [
         "id",
         "publicId",
@@ -74,13 +123,11 @@ router.get(
         "sourceIp",
         "receivedAt",
       ],
-      order: [
-        ["receivedAt", "DESC"],
-        ["id", "DESC"],
-      ],
+      order: NEWEST_FIRST,
       limit: limit + 1,
     });
     const page = rows.slice(0, limit);
+    const last = rows.length > limit ? page[limit - 1] : window?.next;
     ctx.body = {
       items: page.map((event) => ({
         id: event.publicId,
@@ -91,7 +138,7 @@ router.get(
         sourceIp: bytesToIp(event.sourceIp),
         receivedAt: event.receivedAt,
       })),
-      nextCursor: rows.length > limit ? encodeCursor(page[limit - 1]) : null,
+      nextCursor: last ? encodeCursor(last) : null,
     };
   },
 );
