@@ -2,6 +2,7 @@ const sequelize = require("../database");
 const User = require("./user");
 const Workspace = require("./workspace");
 const WorkspaceMember = require("./workspaceMember");
+const WorkspaceInvite = require("./workspaceInvite");
 const Session = require("./session");
 const EmailToken = require("./emailToken");
 const ApiToken = require("./apiToken");
@@ -19,6 +20,10 @@ WorkspaceMember.belongsTo(Workspace, {
   foreignKey: "workspaceId",
 });
 WorkspaceMember.belongsTo(User, { as: "user", foreignKey: "userId" });
+WorkspaceInvite.belongsTo(Workspace, {
+  as: "workspace",
+  foreignKey: "workspaceId",
+});
 User.hasMany(Session, { as: "sessions", foreignKey: "userId" });
 Session.belongsTo(User, { as: "user", foreignKey: "userId" });
 EmailToken.belongsTo(User, { as: "user", foreignKey: "userId" });
@@ -63,6 +68,7 @@ module.exports = {
   User,
   Workspace,
   WorkspaceMember,
+  WorkspaceInvite,
   Session,
   EmailToken,
   ApiToken,

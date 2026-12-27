@@ -292,3 +292,5 @@ router.post(
 );
 
 module.exports = router;
+module.exports.emailField = emailField;
+module.exports.me = me;
