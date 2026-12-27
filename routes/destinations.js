@@ -9,6 +9,7 @@ const { checkUrl, SsrfError } = require("../services/ssrf");
 const { replayMissed } = require("../services/replay");
 const { BLOCKED_CUSTOM_HEADERS } = require("../services/outbound");
 const { AppError } = require("../utils");
+const { placeholders, isKnown } = require("../utils/template");
 
 const router = new Router({ sensitive: true });
 router.use(auth.withApiToken);
@@ -43,6 +44,23 @@ const condition = z
     },
   );
 
+const template = z.unknown().superRefine((value, ctx) => {
+  const fail = (message) => ctx.addIssue({ code: "custom", message });
+  if (!value || typeof value !== "object") return fail("Object or array");
+  const stack = [[value, 1]];
+  while (stack.length) {
+    const [node, level] = stack.pop();
+    if (!node || typeof node !== "object") continue;
+    if (level > 20) return fail("At most 20 levels");
+    for (const child of Object.values(node)) stack.push([child, level + 1]);
+  }
+  if (JSON.stringify(value).length > 10000)
+    return fail("At most 10,000 characters");
+  const names = placeholders(value);
+  if (names.length > 30) return fail("At most 30 placeholders");
+  const unknown = names.find((name) => !isKnown(name));
+  if (unknown) fail(`Unknown placeholder {{${unknown}}}`);
+});
 const fields = {
   name: z.string().trim().min(1).max(100),
   url: z.string().trim().min(1).max(2048),
@@ -58,6 +76,7 @@ const fields = {
   ),
   filter: z.array(condition).max(10),
   forwardPath: z.boolean(),
+  template,
   timeoutMs: z.number().int().min(1000).max(30000),
 };
 
@@ -99,6 +118,7 @@ router.post(
       customHeaders: fields.customHeaders.optional(),
       filter: fields.filter.optional(),
       forwardPath: fields.forwardPath.optional(),
+      template: fields.template.optional(),
       timeoutMs: fields.timeoutMs.optional(),
     }),
   }),
@@ -140,6 +160,7 @@ router.patch(
       customHeaders: fields.customHeaders.nullable().optional(),
       filter: fields.filter.nullable().optional(),
       forwardPath: fields.forwardPath.optional(),
+      template: fields.template.nullable().optional(),
       timeoutMs: fields.timeoutMs.optional(),
       isActive: z.boolean().optional(),
     }),

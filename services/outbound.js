@@ -2,6 +2,7 @@ const crypto = require("crypto");
 const http = require("http");
 const https = require("https");
 const { pinnedLookup } = require("./ssrf");
+const { render } = require("../utils/template");
 
 const CONNECT_TIMEOUT_MS = 5000;
 const MAX_RESPONSE_BYTES = 64 * 1024 - 1;
@@ -38,10 +39,19 @@ const sign = (secret, prefix, body) =>
 const send = ({ delivery, event, destination, secret, address, url }) =>
   new Promise((resolve) => {
     const startedAt = new Date();
-    const body = event.body || Buffer.alloc(0);
+    const transformed = destination.template && event.bodyJson !== null;
+    const body = transformed
+      ? Buffer.from(JSON.stringify(render(destination.template, event)))
+      : event.body || Buffer.alloc(0);
     const timestamp = Math.floor(startedAt.getTime() / 1000);
+    const forwarded = forwardedHeaders(event.headers);
+    if (transformed) {
+      delete forwarded["content-type"];
+      delete forwarded["content-encoding"];
+    }
     const headers = {
-      ...forwardedHeaders(event.headers),
+      ...forwarded,
+      ...(transformed && { "content-type": "application/json" }),
       ...allowedCustomHeaders(destination.customHeaders),
       "X-Relay-Event-Id": event.publicId,
       "X-Relay-Delivery-Id": delivery.publicId,

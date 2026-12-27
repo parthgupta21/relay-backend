@@ -39,6 +39,7 @@ test("destination CRUD, secret only on create and rotate", async () => {
       customHeaders: { "X-Token": "abc" },
       filter: null,
       forwardPath: false,
+      template: null,
       timeoutMs: 5000,
       maxAttempts: 16,
       isActive: true,

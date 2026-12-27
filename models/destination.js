@@ -26,6 +26,7 @@ const Destination = sequelize.define(
       allowNull: false,
       defaultValue: false,
     },
+    template: { type: DataTypes.JSON, allowNull: true },
     signingSecret: { type: DataTypes.BLOB, allowNull: false },
     timeoutMs: {
       type: DataTypes.INTEGER.UNSIGNED,
@@ -84,6 +85,7 @@ Destination.prototype.present = function () {
     customHeaders: this.customHeaders,
     filter: this.filter ?? null,
     forwardPath: this.forwardPath,
+    template: this.template ?? null,
     timeoutMs: this.timeoutMs,
     maxAttempts: this.maxAttempts,
     isActive: this.isActive,

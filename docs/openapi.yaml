@@ -3368,6 +3368,7 @@ paths:
                         customHeaders: { X-Env: test },
                         filter: null,
                         forwardPath: false,
+                        template: null,
                         timeoutMs: 10000,
                         maxAttempts: 16,
                         isActive: true,
@@ -3466,6 +3467,8 @@ paths:
                     to `/h/{slug}/orders/7?x=1` is sent to `https://shop.example.com/hooks/orders/7?x=1`. Off by
                     default. The sender chooses that path, so turn it on only if every path below your URL may be
                     called. A path with a `..` part is refused, and the delivery fails as `ssrf_blocked`.
+                template:
+                  $ref: "#/components/schemas/Template"
                 timeoutMs:
                   type: integer
                   description: Longest time for one attempt, in milliseconds. Default 10000.
@@ -3486,6 +3489,7 @@ paths:
                     customHeaders: { X-Env: test },
                     filter: null,
                     forwardPath: false,
+                    template: null,
                     timeoutMs: 5000,
                   }
       responses:
@@ -3508,6 +3512,7 @@ paths:
                       customHeaders: { X-Env: test },
                       filter: null,
                       forwardPath: false,
+                      template: null,
                       timeoutMs: 10000,
                       maxAttempts: 16,
                       isActive: true,
@@ -3673,6 +3678,8 @@ paths:
                     to `/h/{slug}/orders/7?x=1` is sent to `https://shop.example.com/hooks/orders/7?x=1`. Off by
                     default. The sender chooses that path, so turn it on only if every path below your URL may be
                     called. A path with a `..` part is refused, and the delivery fails as `ssrf_blocked`.
+                template:
+                  $ref: "#/components/schemas/Template"
                 timeoutMs:
                   type: integer
                   description: Longest time for one attempt, in milliseconds. Default 10000.
@@ -3706,6 +3713,7 @@ paths:
                       customHeaders: { X-Env: test },
                       filter: null,
                       forwardPath: false,
+                      template: null,
                       timeoutMs: 10000,
                       maxAttempts: 16,
                       isActive: true,
@@ -4782,7 +4790,8 @@ webhooks:
         RELAY makes this request to your destination URL for each delivery attempt. It is written here
         as `POST`, but RELAY uses the **same method** as the captured request. The body is the captured
         body, byte for byte, with one exception below. The URL is exactly your destination URL: the captured path and query
-        string are not added, unless `forwardPath` is on.
+        string are not added, unless `forwardPath` is on. If the destination has a `template`, JSON events are
+        sent as the filled-in template instead.
 
         **A body on `GET`, `HEAD` or `DELETE` is sent too**, with a `Content-Length`. Some servers and
         frameworks ignore or refuse a body on these methods. The signature always covers the body that was sent.
@@ -6264,6 +6273,28 @@ components:
               - boolean
             maxLength: 500
             description: Needed for `equals` and `not_equals`. Not allowed for `exists`.
+    Template:
+      type:
+        - object
+        - array
+        - "null"
+      description: |-
+        A JSON body to send instead of the original one. `null` sends the original bytes. It is used only for
+        events with a JSON body; every other event is sent unchanged.
+
+        Text values may hold placeholders: `{{method}}`, `{{path}}`, `{{query}}`, `{{event.id}}`,
+        `{{event.receivedAt}}`, `{{header.<name>}}`, `{{body}}` and `{{body.<path>}}`. A text that is only one
+        placeholder becomes the value itself, with its JSON type, or `null` when it is missing. Inside longer
+        text a missing value becomes empty.
+
+        The body is sent as `application/json`, and the signature covers what is sent. The order of keys is not
+        kept, and numbers above 2^53 are rounded. At most 10,000 characters, 30 placeholders and 20 levels. If
+        the filled-in values are larger than 1 MB, the delivery fails as `non_retryable` and nothing is sent.
+      examples:
+        - {
+            text: "Order {{body.id}} is {{body.status}}",
+            amount: "{{body.amount}}",
+          }
     DestinationCreateFields:
       type: object
       description: Fields shared by all destination responses.
@@ -6273,6 +6304,7 @@ components:
         - url
         - filter
         - forwardPath
+        - template
         - timeoutMs
         - maxAttempts
         - isActive
@@ -6301,6 +6333,8 @@ components:
         forwardPath:
           type: boolean
           description: Whether the captured path and query string are added to the URL.
+        template:
+          $ref: "#/components/schemas/Template"
         timeoutMs:
           type: integer
           description: Longest time for one attempt, in milliseconds.

@@ -17,6 +17,7 @@ const { acquire, release } = require("./semaphore");
 const { retryDelay, parseRetryAfter } = require("../utils/backoff");
 const { deliveryAttempts, deliveryAttemptDuration } = require("./metrics");
 const { sendDestinationFailing, sendDestinationPaused } = require("./email");
+const { TemplateTooLargeError } = require("../utils/template");
 
 const LOCK_SECONDS = 60;
 const ALERT_AFTER_MS = 60 * 60 * 1000;
@@ -67,7 +68,11 @@ const nextState = (delivery, result) => {
   const { outcome, responseStatus: lastStatus } = result;
   if (outcome === "success") return { status: "succeeded", lastStatus };
   if (outcome === "blocked")
-    return { status: "failed", failureReason: "ssrf_blocked", lastStatus };
+    return {
+      status: "failed",
+      failureReason: result.failureReason ?? "ssrf_blocked",
+      lastStatus,
+    };
   if (!isRetryable(result))
     return { status: "failed", failureReason: "non_retryable", lastStatus };
   if (delivery.attemptCount >= delivery.destination.maxAttempts)
@@ -218,14 +223,26 @@ const processDelivery = async (deliveryId) => {
       errorMessage: err.message,
     });
   }
-  const result = await send({
-    delivery,
-    event,
-    destination,
-    secret: destination.decryptSecret(),
-    address: checked.address,
-    url: checked.url,
-  });
+  let result;
+  try {
+    result = await send({
+      delivery,
+      event,
+      destination,
+      secret: destination.decryptSecret(),
+      address: checked.address,
+      url: checked.url,
+    });
+  } catch (err) {
+    if (!(err instanceof TemplateTooLargeError)) throw err;
+    result = {
+      startedAt: new Date(),
+      durationMs: 0,
+      outcome: "blocked",
+      failureReason: "non_retryable",
+      errorMessage: err.message,
+    };
+  }
   return recordAttempt(delivery, result);
 };
 
