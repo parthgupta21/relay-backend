@@ -92,6 +92,31 @@ test("408 and 429 are retried", async () => {
   }
 });
 
+test("a failed DNS lookup is retried, not failed", async () => {
+  const delivery = await makeDelivery("/ok");
+  await Destination.update(
+    { url: "http://nonexistent.invalid/hook" },
+    { where: { id: delivery.destinationId } },
+  );
+  await processDelivery(delivery.id);
+  await delivery.reload();
+  assert.strictEqual(delivery.status, "retry_scheduled");
+  assert.strictEqual(delivery.failureReason, null);
+  assert.strictEqual(receiver.requests.length, 0);
+  const [attempt] = await delivery.getAttempts();
+  assert.strictEqual(attempt.outcome, "network_error");
+  assert.strictEqual(attempt.errorMessage, "Host could not be resolved");
+  assert.ok(await takeJob(`d${delivery.id}-a2`));
+  await Destination.update(
+    { url: `${receiver.url}/ok` },
+    { where: { id: delivery.destinationId } },
+  );
+  await processDelivery(delivery.id);
+  await delivery.reload();
+  assert.strictEqual(delivery.status, "succeeded");
+  assert.strictEqual(delivery.attemptCount, 2);
+});
+
 test("a 4xx other than 408 and 429 is not retried", async () => {
   const delivery = await makeDelivery("/status/404");
   await processDelivery(delivery.id);
