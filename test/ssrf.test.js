@@ -140,6 +140,9 @@ test("a captured path with a parent segment is refused", () => {
     "/..\\admin",
     "/%2E%2E%5Cadmin",
     "/..",
+    "/%2e%2e/%2e%2e/admin/%zz",
+    "/.%2e/admin%",
+    "/a/%2E%2E%2Fadmin%c3%28",
   ])
     assert.throws(
       () =>
