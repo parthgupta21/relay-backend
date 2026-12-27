@@ -48,6 +48,7 @@ const send = ({ delivery, event, destination, secret, address, url }) =>
       "X-Relay-Attempt": String(delivery.attemptCount),
       "X-Relay-Timestamp": String(timestamp),
       "X-Relay-Signature": `t=${timestamp},v1=${sign(secret, `${timestamp}.`, body)},v2=${sign(secret, `${timestamp}.${event.publicId}.${delivery.publicId}.`, body)}`,
+      ...(body.length && { "Content-Length": body.length }),
     };
     let req;
     let connectTimer;

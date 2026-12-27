@@ -149,6 +149,55 @@ test("event is forwarded byte-exact and signed to every destination", async () =
   assert.strictEqual(detail.attempts[0].responseHeaders["x-receiver"], "yes");
 });
 
+test("a body on GET, DELETE and HEAD arrives whole and signed", async () => {
+  await reset();
+  const destination = await createDestination("/ok");
+  const body =
+    "POST /smuggled HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\n\r\n";
+
+  for (const method of ["get", "delete", "head"]) {
+    const before = receiver.requests.length;
+    await request(app.callback())
+      [method](`/h/${endpoint.slug}`)
+      .set("Content-Type", "text/plain")
+      .set("Content-Length", String(body.length))
+      .send(body);
+    const event = await Event.findOne({ order: [["id", "DESC"]] });
+    const [delivery] = await waitForTerminal(event.publicId);
+    assert.strictEqual(delivery.status, "succeeded");
+    assert.strictEqual(receiver.requests.length, before + 1);
+    const received = receiver.requests[before];
+    assert.strictEqual(received.method, method.toUpperCase());
+    assert.strictEqual(received.url, "/ok");
+    assert.ok(received.body.equals(Buffer.from(body)));
+    assert.strictEqual(received.headers["content-length"], String(body.length));
+    const [t, , v2] = received.headers["x-relay-signature"]
+      .split(",")
+      .map((part) => part.split("=")[1]);
+    const expected = (prefix) =>
+      crypto
+        .createHmac("sha256", destination.signingSecret)
+        .update(prefix)
+        .update(body)
+        .digest("hex");
+    assert.strictEqual(
+      v2,
+      expected(
+        `${t}.${received.headers["x-relay-event-id"]}.${received.headers["x-relay-delivery-id"]}.`,
+      ),
+    );
+  }
+
+  const before = receiver.requests.length;
+  await request(app.callback()).get(`/h/${endpoint.slug}`);
+  const event = await Event.findOne({ order: [["id", "DESC"]] });
+  await waitForTerminal(event.publicId);
+  assert.strictEqual(receiver.requests.length, before + 1);
+  const received = receiver.requests[before];
+  assert.strictEqual(received.headers["content-length"], undefined);
+  assert.strictEqual(received.body.length, 0);
+});
+
 test("a 400 response fails non-retryably with the attempt recorded", async () => {
   await reset();
   await createDestination("/bad");
