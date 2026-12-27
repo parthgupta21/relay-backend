@@ -13,6 +13,36 @@ const { AppError } = require("../utils");
 const router = new Router({ sensitive: true });
 router.use(auth.withApiToken);
 
+const condition = z
+  .strictObject({
+    field: z
+      .string()
+      .regex(
+        /^(method|header\.[!#$%&'*+.^_`|~0-9A-Za-z-]{1,100}|body(\.[^.\s]{1,100}){1,10})$/,
+        "Use method, header.<name> or body.<path>",
+      ),
+    op: z.enum(["equals", "not_equals", "exists"]),
+    value: z
+      .union([z.string().max(500), z.number().finite(), z.boolean()])
+      .optional(),
+  })
+  .refine(({ op, value }) => (op === "exists") === (value === undefined), {
+    path: ["value"],
+    message: "Needed for is and is not, not allowed for exists",
+  })
+  .refine(
+    ({ field }) =>
+      ![
+        "header.authorization",
+        "header.proxy-authorization",
+        "header.cookie",
+      ].includes(field.toLowerCase()),
+    {
+      path: ["field"],
+      message: "This header is not stored, so it cannot be used in a filter",
+    },
+  );
+
 const fields = {
   name: z.string().trim().min(1).max(100),
   url: z.string().trim().min(1).max(2048),
@@ -26,6 +56,7 @@ const fields = {
       .max(1000)
       .regex(/^[\t\x20-\x7e]*$/),
   ),
+  filter: z.array(condition).max(10),
   timeoutMs: z.number().int().min(1000).max(30000),
 };
 
@@ -65,6 +96,7 @@ router.post(
       name: fields.name,
       url: fields.url,
       customHeaders: fields.customHeaders.optional(),
+      filter: fields.filter.optional(),
       timeoutMs: fields.timeoutMs.optional(),
     }),
   }),
@@ -104,6 +136,7 @@ router.patch(
       name: fields.name.optional(),
       url: fields.url.optional(),
       customHeaders: fields.customHeaders.nullable().optional(),
+      filter: fields.filter.nullable().optional(),
       timeoutMs: fields.timeoutMs.optional(),
       isActive: z.boolean().optional(),
     }),

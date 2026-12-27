@@ -93,6 +93,7 @@ const hourlySeries = (points) =>
     succeeded: 0,
     failed: 0,
     inProgress: 0,
+    filtered: 0,
     ...points[i],
   }));
 const emptyTotals = {
@@ -100,6 +101,7 @@ const emptyTotals = {
   succeeded: 0,
   failed: 0,
   inProgress: 0,
+  filtered: 0,
   successRate: null,
   attempts: 0,
   p50Ms: null,
@@ -241,6 +243,7 @@ test("totals, successRate, failure reasons and outcomes add up", async () => {
     succeeded: 9,
     failed: 4,
     inProgress: 3,
+    filtered: 0,
     successRate: 9 / 13,
     attempts: 11,
     p50Ms: 500,
@@ -269,6 +272,7 @@ test("destinations are ranked by deliveries and include soft-deleted ones", asyn
       name: "primary",
       deleted: false,
       deliveries: 14,
+      filtered: 0,
       succeeded: 7,
       failed: 4,
     },
@@ -277,6 +281,7 @@ test("destinations are ranked by deliveries and include soft-deleted ones", asyn
       name: "secondary",
       deleted: true,
       deliveries: 2,
+      filtered: 0,
       succeeded: 2,
       failed: 0,
     },
@@ -323,6 +328,7 @@ test("7d gives seven zero-filled daily buckets and excludes older rows", async (
       succeeded: [0, 3, 6].includes(i) ? 1 : 0,
       failed: 0,
       inProgress: 0,
+      filtered: 0,
     })),
   );
   assert.deepStrictEqual(res.body.totals, {
