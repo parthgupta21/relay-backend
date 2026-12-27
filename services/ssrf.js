@@ -72,17 +72,9 @@ const pinnedLookup =
 
 const PARENT_SEGMENT = /(^|[\\/])\.\.([\\/]|$)/;
 
-const decodePath = (path) => {
-  try {
-    return decodeURIComponent(path);
-  } catch {
-    return path;
-  }
-};
-
 const addCapturedPath = (base, { path, queryString }) => {
   const url = new URL(base);
-  if (PARENT_SEGMENT.test(decodePath(path)))
+  if (PARENT_SEGMENT.test(path.replace(/%(2e|2f|5c)/gi, decodeURIComponent)))
     throw new SsrfError("The captured path leaves the destination URL");
   if (path !== "/") url.pathname = url.pathname.replace(/\/+$/, "") + path;
   if (queryString)
