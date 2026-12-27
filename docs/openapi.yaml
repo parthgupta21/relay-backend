@@ -2793,6 +2793,7 @@ paths:
                             name: Order service,
                             deleted: false,
                             deliveries: 40,
+                            filtered: 0,
                             succeeded: 38,
                             failed: 1,
                           },
@@ -4841,7 +4842,7 @@ paths:
       operationId: captureWebhookDelete
       summary: Capture a DELETE request
       description: |-
-        Works exactly like `POST` on this path. The event's `method` is `DELETE`. A body is allowed and is stored, but it does not reach your destinations. See Webhooks.
+        Works exactly like `POST` on this path. The event's `method` is `DELETE`. A body is allowed, stored and forwarded.
 
         **Auth:** none.
       security: []
@@ -4866,7 +4867,7 @@ paths:
       operationId: captureWebhookGet
       summary: Capture a GET request
       description: |-
-        Works exactly like `POST` on this path. The event's `method` is `GET`. Opening the URL in a browser stores an event too. A body is allowed and is stored, but it does not reach your destinations. See Webhooks.
+        Works exactly like `POST` on this path. The event's `method` is `GET`. Opening the URL in a browser stores an event too. A body is allowed, stored and forwarded.
 
         **Auth:** none.
       security: []
@@ -5083,7 +5084,7 @@ paths:
       operationId: captureWebhookSubPathDelete
       summary: Capture a DELETE request on a sub-path
       description: |-
-        Works exactly like `POST` on this path. The event's `method` is `DELETE`. A body is allowed and is stored, but it does not reach your destinations. See Webhooks.
+        Works exactly like `POST` on this path. The event's `method` is `DELETE`. A body is allowed, stored and forwarded.
 
         **Auth:** none.
       security: []
@@ -5108,7 +5109,7 @@ paths:
       operationId: captureWebhookSubPathGet
       summary: Capture a GET request on a sub-path
       description: |-
-        Works exactly like `POST` on this path. The event's `method` is `GET`. Opening the URL in a browser stores an event too. A body is allowed and is stored, but it does not reach your destinations. See Webhooks.
+        Works exactly like `POST` on this path. The event's `method` is `GET`. Opening the URL in a browser stores an event too. A body is allowed, stored and forwarded.
 
         **Auth:** none.
       security: []

@@ -855,7 +855,7 @@ npm test
 
 This migrates `relay_test`, then runs `node --test --test-concurrency=1 "test/*.test.js"` serially. Tests need MySQL, Redis and Mailpit from `docker compose up -d`. They use the queue `deliveries-test`, `test:`-prefixed Redis keys and a separate Redis channel, so a running dev worker never picks up test jobs.
 
-The suite has 221 tests in 28 files under `test/`. It covers auth, endpoints, ingest, ingest limits and safety, destinations, forwarding, the delivery engine, backoff, SSRF, semaphores, sweeper, replay, retention, pagination, tenant isolation, realtime, API tokens, Bearer auth, usage and quotas, analytics, account deletion, the operator and admin API, rate limits, proxy handling and metrics.
+The suite covers auth, shared workspaces and invitations, endpoints, capture, signature checks, limits and quotas, destinations, filters, templates, path forwarding, the delivery engine, retries, SSRF, semaphores, the sweeper, replay, retention, search and pagination, tenant isolation, live updates, API tokens, analytics, account deletion, the admin API, proxy handling, metrics and the `listen` command.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow. CI is defined in `.github/workflows/ci.yml`.
 
