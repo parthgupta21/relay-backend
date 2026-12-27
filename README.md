@@ -428,6 +428,8 @@ Errors use one envelope. `details` appears only when the error carries entries, 
 | POST   | `/auth/forgot-password`     | none    | Send a reset email, at most one per user per 60 seconds. Answers `202` either way.                                         |
 | POST   | `/auth/reset-password`      | none    | Set a new password. Ends all sessions and deletes all API tokens.                                                          |
 | GET    | `/auth/me`                  | session | Current user (including `isOperator`), workspace status and plan limits.                                                   |
+| GET    | `/auth/workspaces`          | session | Workspaces you own or are a member of.                                                                                     |
+| POST   | `/auth/switch-workspace`    | session | Work in another workspace. Body: `workspaceId`. Changes this session only.                                                 |
 
 Register, verify-email, resend-verification, login, forgot-password and reset-password share one per-IP limit: `AUTH_RATE_PER_MINUTE` requests per minute (default 10), then `429 RATE_LIMITED`. Logout and `/auth/me` are not limited.
 
@@ -718,6 +720,7 @@ The `route` label is the router template, for example `/h/:slug{/*rest}` or `/ap
 - **Sessions.** Random token in an HttpOnly, SameSite=Lax cookie (`Secure` in production), 7 day lifetime.
 - **Passwords.** argon2, minimum 10 characters. Register and resend answer the same way whether or not an account exists.
 - **CSRF.** `POST`, `PATCH` and `DELETE` on `/api/v1` are rejected with `403` if `Origin` is present and not `APP_BASE_URL`, or if `Origin` is absent and `Sec-Fetch-Site` is `cross-site` or `same-site`. Socket.IO applies the same origin check.
+- **Members.** A session can work in a workspace its user is a member of. The membership is read on every request, so removing someone takes effect at once. Members cannot manage API tokens, and deleting an account always deletes the user's own workspace.
 - **Tenant isolation.** Reads go through workspace-scoped queries. A record you do not own returns `404`, never `403`.
 - **SSRF.** Destination URLs are checked on create. The worker re-resolves and checks again, then connects to the pinned address so DNS cannot change between check and send. Only `unicast` ranges pass, `::/96` is blocked, and a destination cannot point at the RELAY ingest host. `SSRF_ALLOWLIST` is refused in production.
 - **Signing secrets.** Generated as `whsec_` plus 32 random bytes. Encrypted with AES-256-GCM. Returned only by create and rotate.

@@ -16,7 +16,8 @@ router.post(
   rateLimit("account-delete", "ACCOUNT_DELETE_RATE_PER_MINUTE", 5),
   validate({ body: z.object({ password: z.string().min(1).max(256) }) }),
   async (ctx) => {
-    const { user, workspace } = ctx.state;
+    const { user } = ctx.state;
+    const workspace = await user.getWorkspace();
     if (user.isOperator)
       throw new AppError(
         "FORBIDDEN",

@@ -8,6 +8,7 @@ const Session = sequelize.define(
   "Session",
   {
     userId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: false },
+    workspaceId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
     tokenHash: { type: DataTypes.BLOB, allowNull: false, unique: true },
     expiresAt: { type: DataTypes.DATE(3), allowNull: false },
     createdAt: DataTypes.DATE(3),
@@ -31,8 +32,8 @@ Session.start = async (userId) => {
   return token;
 };
 
-Session.findActive = (token) =>
-  Session.findOne({
+Session.findActive = async (token) => {
+  const session = await Session.findOne({
     where: { tokenHash: sha256(token), expiresAt: { [Op.gt]: new Date() } },
     include: [
       {
@@ -43,5 +44,18 @@ Session.findActive = (token) =>
       },
     ],
   });
+  if (!session) return null;
+  const membership =
+    session.workspaceId &&
+    (await sequelize.models.WorkspaceMember.findActive(
+      session.workspaceId,
+      session.userId,
+    ));
+  session.activeWorkspace = membership
+    ? membership.workspace
+    : session.user.workspace;
+  session.role = membership ? "member" : "owner";
+  return session;
+};
 
 module.exports = Session;

@@ -1,12 +1,14 @@
 const {
   sequelize,
+  WorkspaceMember,
   Session,
   EmailToken,
   ApiToken,
   AuditLog,
 } = require("../models");
+const { Op } = require("sequelize");
 const { connection } = require("./queue");
-const { disconnectWorkspace } = require("./realtime");
+const { disconnectUser, disconnectWorkspace } = require("./realtime");
 const { AppError } = require("../utils");
 
 const PREFIX = process.env.NODE_ENV === "test" ? "test:" : "";
@@ -17,7 +19,7 @@ const unlinkMatching = async (match) => {
 };
 
 const deleteWorkspace = async (workspace, { actorUserId, ip, action }) => {
-  await sequelize.transaction(async (transaction) => {
+  const ownerId = await sequelize.transaction(async (transaction) => {
     await workspace.reload({ transaction, lock: transaction.LOCK.UPDATE });
     if (workspace.status === "deleted")
       throw new AppError("CONFLICT", 409, "Workspace is deleted");
@@ -33,6 +35,10 @@ const deleteWorkspace = async (workspace, { actorUserId, ip, action }) => {
     await workspace.update({ status: "deleted" }, { transaction });
     await Session.destroy({ where: { userId: owner.id }, transaction });
     await EmailToken.destroy({ where: { userId: owner.id }, transaction });
+    await WorkspaceMember.destroy({
+      where: { [Op.or]: [{ workspaceId: workspace.id }, { userId: owner.id }] },
+      transaction,
+    });
     await ApiToken.destroy({
       where: { workspaceId: workspace.id },
       transaction,
@@ -44,8 +50,10 @@ const deleteWorkspace = async (workspace, { actorUserId, ip, action }) => {
       meta: { userId: owner.publicId },
       transaction,
     });
+    return owner.id;
   });
   await disconnectWorkspace(workspace.id);
+  await disconnectUser(ownerId);
   await Promise.all([
     unlinkMatching(`${PREFIX}usage:${workspace.id}:*`),
     unlinkMatching(`${PREFIX}idem:${workspace.id}:*`),

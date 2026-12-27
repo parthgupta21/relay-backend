@@ -24,6 +24,8 @@ const disconnectSession = (token) => send({ disconnect: sessionRoom(token) });
 const disconnectWorkspace = (workspaceId) =>
   send({ disconnect: `ws:${workspaceId}` });
 
+const disconnectUser = (userId) => send({ disconnect: `user:${userId}` });
+
 const attach = (server) => {
   const io = new Server(server, {
     allowRequest: (req, callback) =>
@@ -42,9 +44,13 @@ const attach = (server) => {
       return next(new Error("SERVICE_UNAVAILABLE"));
     }
     if (!session) return next(new Error("UNAUTHENTICATED"));
-    if (session.user.workspace.status !== "active")
+    if (session.activeWorkspace.status !== "active")
       return next(new Error("FORBIDDEN"));
-    socket.join([`ws:${session.user.workspace.id}`, sessionRoom(token)]);
+    socket.join([
+      `ws:${session.activeWorkspace.id}`,
+      `user:${session.userId}`,
+      sessionRoom(token),
+    ]);
     socket.data.expiresAt = session.expiresAt;
     next();
   });
@@ -85,4 +91,5 @@ module.exports = {
   attach,
   disconnectSession,
   disconnectWorkspace,
+  disconnectUser,
 };
