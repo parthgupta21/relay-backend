@@ -84,3 +84,22 @@ test("method filter, default limit and bad input", async () => {
     assert.strictEqual(res.body.error.code, "VALIDATION_FAILED");
   }
 });
+
+test("a hand-made cursor is 422, never 500", async () => {
+  const encode = (value) =>
+    Buffer.from(JSON.stringify(value)).toString("base64url");
+  for (const value of [
+    { receivedAt: "+275760-09-13T00:00:00.000Z", id: 1 },
+    { receivedAt: "-000001-01-01T00:00:00.000Z", id: 1 },
+    { receivedAt: 8640000000000000, id: 1 },
+    { receivedAt: "2026-01-01T00:00:00.000Z", id: 1e300 },
+    { receivedAt: "2026-01-01", id: 1 },
+  ]) {
+    const res = await agent.get(url(`cursor=${encode(value)}`));
+    assert.strictEqual(res.status, 422, JSON.stringify(value));
+  }
+  const zero = await agent.get(
+    url(`cursor=${encode({ receivedAt: "0000-01-01T00:00:00.000Z", id: 1 })}`),
+  );
+  assert.ok(zero.status < 500);
+});

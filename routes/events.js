@@ -18,9 +18,11 @@ const decodeCursor = (value) => {
       Buffer.from(value, "base64url").toString(),
     );
     const date = new Date(receivedAt);
-    return Number.isNaN(date.getTime()) || !Number.isInteger(id)
-      ? null
-      : { receivedAt: date, id };
+    return /^\d{4}-/.test(receivedAt) &&
+      date.toISOString() === receivedAt &&
+      Number.isSafeInteger(id)
+      ? { receivedAt: date, id }
+      : null;
   } catch {
     return null;
   }
