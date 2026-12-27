@@ -10,6 +10,7 @@ const AuditLog = sequelize.define(
     action: { type: DataTypes.STRING(64), allowNull: false },
     ip: { type: DataTypes.BLOB, allowNull: true },
     meta: { type: DataTypes.JSON, allowNull: true },
+    createdAt: DataTypes.DATE(3),
   },
   {
     tableName: "audit_log",

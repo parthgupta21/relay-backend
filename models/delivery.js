@@ -43,6 +43,8 @@ const Delivery = sequelize.define(
     lockedUntil: { type: DataTypes.DATE(3), allowNull: true },
     lastStatus: { type: DataTypes.SMALLINT.UNSIGNED, allowNull: true },
     completedAt: { type: DataTypes.DATE(3), allowNull: true },
+    createdAt: DataTypes.DATE(3),
+    updatedAt: DataTypes.DATE(3),
   },
   { tableName: "deliveries", underscored: true },
 );

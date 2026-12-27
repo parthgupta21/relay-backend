@@ -76,8 +76,7 @@ info:
     - Unknown body fields and query parameters are ignored. The one exception is
       `PATCH /api/v1/admin/workspaces/{id}`, which refuses unknown body fields.
     - Text fields marked "trimmed" lose leading and trailing spaces before the length check.
-    - Times are ISO 8601 in UTC. A create response shows `createdAt` with milliseconds. Later
-      reads show the same time cut to the whole second.
+    - Times are ISO 8601 in UTC.
     - Everything under `/api/v1` is sent with `Cache-Control: no-store`.
     - Every `GET` also answers `HEAD`, without a body.
     - A wrong path, or a wrong method on a right path, answers `404 NOT_FOUND`. There is no

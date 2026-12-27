@@ -32,6 +32,7 @@ const Workspace = sequelize.define(
     maxEventsPerMonth: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false },
     maxBodyBytes: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false },
     retentionDays: { type: DataTypes.SMALLINT.UNSIGNED, allowNull: false },
+    createdAt: DataTypes.DATE(3),
   },
   {
     tableName: "workspaces",

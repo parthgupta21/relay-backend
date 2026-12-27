@@ -10,6 +10,7 @@ const Session = sequelize.define(
     userId: { type: DataTypes.BIGINT.UNSIGNED, allowNull: false },
     tokenHash: { type: DataTypes.BLOB, allowNull: false, unique: true },
     expiresAt: { type: DataTypes.DATE(3), allowNull: false },
+    createdAt: DataTypes.DATE(3),
   },
   {
     tableName: "sessions",
