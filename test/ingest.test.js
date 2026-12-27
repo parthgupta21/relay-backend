@@ -201,9 +201,7 @@ test("idempotency values over 255 characters are compared in full", async () => 
     .set("X-Delivery-Id", long + "a")
     .send("b");
   assert.deepStrictEqual(again.body, { id: first.body.id, duplicate: true });
-  const exact = await send(endpoint.slug)
-    .set("X-Delivery-Id", long)
-    .send("a");
+  const exact = await send(endpoint.slug).set("X-Delivery-Id", long).send("a");
   assert.strictEqual(exact.body.duplicate, false);
 });
 
