@@ -66,6 +66,7 @@ RELAY sits in front of your server. Senders post to a stable RELAY URL and get a
 - A separate worker process delivers each event to every active destination.
 - Optional filter per destination, on the method, a header or a JSON body field. Events that do not match are recorded as `filtered` and not sent.
 - Optional `forwardPath` per destination: the captured path and query string are added to the destination URL. Paths with a `..` part are refused.
+- Optional JSON template per destination, filled in from the event with placeholders such as `{{body.id}}`.
 - HMAC-SHA256 signed requests with a per-destination signing secret.
 - Retries with exponential backoff and equal jitter. `Retry-After` is honoured on `429` and `503`.
 - Per-destination and per-workspace concurrency caps.

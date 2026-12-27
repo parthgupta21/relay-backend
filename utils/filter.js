@@ -2,6 +2,12 @@ const BLOCKED = new Set(["__proto__", "constructor", "prototype"]);
 
 const resolve = (field, event) => {
   if (field === "method") return event.method;
+  if (field === "path") return event.path;
+  if (field === "query") return event.queryString;
+  if (field === "event.id") return event.publicId;
+  if (field === "event.receivedAt")
+    return event.receivedAt && new Date(event.receivedAt).toISOString();
+  if (field === "body") return event.bodyJson;
   if (field.startsWith("header.")) {
     const name = field.slice(7).toLowerCase();
     return Object.entries(event.headers ?? {}).find(
@@ -34,4 +40,4 @@ const matchesFilter = (filter, event) => {
   });
 };
 
-module.exports = { matchesFilter };
+module.exports = { matchesFilter, resolveField: resolve };
