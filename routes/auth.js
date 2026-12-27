@@ -147,9 +147,13 @@ router.post(
   async (ctx) => {
     const { email: address, password } = ctx.state.body;
     const user = await User.authenticate(address, password);
-    if (!user) {
+    if (!user?.emailVerifiedAt) {
       await AuditLog.record("login.failed", { ip: ctx.ip });
-      throw new AppError("UNAUTHENTICATED", 401, "Invalid email or password");
+      throw new AppError(
+        "UNAUTHENTICATED",
+        401,
+        "Invalid email or password, or the email is not verified yet",
+      );
     }
     const workspace = await user.getWorkspace();
     await startSession(ctx, user);

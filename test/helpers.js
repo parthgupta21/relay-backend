@@ -6,7 +6,7 @@ process.env.ACCOUNT_DELETE_RATE_PER_MINUTE ??= "10000";
 const { after } = require("node:test");
 const request = require("supertest");
 const app = require("../index");
-const { sequelize } = require("../models");
+const { sequelize, User } = require("../models");
 const queue = require("../services/queue");
 
 after(() => queue.close());
@@ -60,11 +60,11 @@ const newAgent = () => request.agent(app.callback());
 const signUp = async (email, { verify = true } = {}) => {
   const agent = newAgent();
   await agent.post("/api/v1/auth/register").send({ email, password: PASSWORD });
-  if (verify) {
-    const token = tokenFrom(await waitForEmail(email, "Verify"));
-    await agent.post("/api/v1/auth/verify-email").send({ token });
-    await agent.post("/api/v1/auth/login").send({ email, password: PASSWORD });
-  }
+  const token = tokenFrom(await waitForEmail(email, "Verify"));
+  await agent.post("/api/v1/auth/verify-email").send({ token });
+  await agent.post("/api/v1/auth/login").send({ email, password: PASSWORD });
+  if (!verify)
+    await User.update({ emailVerifiedAt: null }, { where: { email } });
   return agent;
 };
 

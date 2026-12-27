@@ -1,6 +1,6 @@
 const { test, before, after, afterEach } = require("node:test");
 const assert = require("node:assert");
-const { sequelize, resetDatabase, signUp, PASSWORD } = require("./helpers");
+const { sequelize, resetDatabase, signUp } = require("./helpers");
 const {
   Workspace,
   Endpoint,
@@ -146,10 +146,6 @@ test("a paused destination is 422, another workspace is 404, an unverified user 
   assert.strictEqual(foreign.status, 404);
 
   const carol = await signUp("carol-missed@example.com", { verify: false });
-  await carol.post("/api/v1/auth/login").send({
-    email: "carol-missed@example.com",
-    password: PASSWORD,
-  });
   const unverified = await replayMissed(carol, destination.publicId, "k-carol");
   assert.strictEqual(unverified.status, 403);
   assert.strictEqual(unverified.body.error.code, "EMAIL_NOT_VERIFIED");

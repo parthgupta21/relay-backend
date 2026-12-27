@@ -76,10 +76,6 @@ test("unverified user can list but gets 403 on create", async () => {
   const unverified = await signUp("unverified-tokens@example.com", {
     verify: false,
   });
-  await unverified.post("/api/v1/auth/login").send({
-    email: "unverified-tokens@example.com",
-    password: "correct-horse-battery",
-  });
   assert.strictEqual((await unverified.get("/api/v1/tokens")).status, 200);
   const blocked = await create(unverified, { name: "x" });
   assert.strictEqual(blocked.status, 403);

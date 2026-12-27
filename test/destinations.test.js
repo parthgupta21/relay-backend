@@ -163,10 +163,6 @@ test("unverified user gets 403 on create", async () => {
   const unverified = await signUp("unverified-dest@example.com", {
     verify: false,
   });
-  await unverified.post("/api/v1/auth/login").send({
-    email: "unverified-dest@example.com",
-    password: "correct-horse-battery",
-  });
   const blocked = await unverified
     .post("/api/v1/endpoints/ep_any/destinations")
     .send({ name: "x", url: URL_OK });

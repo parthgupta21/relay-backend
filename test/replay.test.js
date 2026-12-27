@@ -169,10 +169,6 @@ test("the same key in another workspace does not return the stored response", as
 
 test("an unverified user cannot replay", async () => {
   const carol = await signUp("carol-replay@example.com", { verify: false });
-  await carol.post("/api/v1/auth/login").send({
-    email: "carol-replay@example.com",
-    password: "correct-horse-battery",
-  });
   const res = await replay(carol, deliveries[0].id, "k-carol");
   assert.strictEqual(res.status, 403);
   assert.strictEqual(res.body.error.code, "EMAIL_NOT_VERIFIED");

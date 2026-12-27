@@ -157,7 +157,10 @@ test("login: bad credentials give the same 401, good one sets a session", async 
     .send({ email: "nobody@example.com", password: "wrong-password-1" });
   for (const res of [wrongPassword, unknownEmail]) {
     assert.strictEqual(res.status, 401);
-    assert.strictEqual(res.body.error.message, "Invalid email or password");
+    assert.strictEqual(
+      res.body.error.message,
+      "Invalid email or password, or the email is not verified yet",
+    );
   }
   assert.strictEqual(
     await AuditLog.count({ where: { action: "login.failed" } }),
@@ -173,7 +176,7 @@ test("login: bad credentials give the same 401, good one sets a session", async 
   assert.strictEqual(await AuditLog.count({ where: { action: "login" } }), 2);
 });
 
-test("unverified user can log in, resend issues a working token", async () => {
+test("unverified user cannot log in, resend issues a working token", async () => {
   const bob = "bob@example.com";
   const agent = newAgent();
   await agent.post(`${API}/register`).send({ email: bob, password: PASSWORD });
@@ -182,8 +185,8 @@ test("unverified user can log in, resend issues a working token", async () => {
   const login = await agent
     .post(`${API}/login`)
     .send({ email: bob, password: PASSWORD });
-  assert.strictEqual(login.status, 200);
-  assert.strictEqual(login.body.user.emailVerified, false);
+  assert.strictEqual(login.status, 401);
+  assert.strictEqual(login.body.error.code, "UNAUTHENTICATED");
 
   const { id: userId } = await User.findOne({ where: { email: bob } });
   await EmailToken.update({ expiresAt: new Date() }, { where: { userId } });
@@ -195,6 +198,10 @@ test("unverified user can log in, resend issues a working token", async () => {
     .post(`${API}/verify-email`)
     .send({ token: tokenFrom(await waitForEmail(bob, "Verify")) });
   assert.strictEqual(verified.body.user.emailVerified, true);
+  const second = await agent
+    .post(`${API}/login`)
+    .send({ email: bob, password: PASSWORD });
+  assert.strictEqual(second.status, 200);
 });
 
 test("resend-verification ignores soft-deleted users", async () => {
@@ -385,4 +392,21 @@ test("health endpoints and unknown routes", async () => {
   const missing = await request(app.callback()).get("/api/v1/nope");
   assert.strictEqual(missing.status, 404);
   assert.strictEqual(missing.body.error.code, "NOT_FOUND");
+});
+
+test("signing up and then signing in does not show whether the email had an account", async () => {
+  const password = "another-long-password";
+  const addresses = [EMAIL, "frank@example.com"];
+  for (const email of addresses)
+    await newAgent().post(`${API}/register`).send({ email, password });
+  const answers = [];
+  for (const email of addresses)
+    answers.push(
+      await newAgent().post(`${API}/login`).send({ email, password }),
+    );
+  for (const res of answers) assert.strictEqual(res.status, 401);
+  assert.strictEqual(
+    answers[0].body.error.message,
+    answers[1].body.error.message,
+  );
 });
