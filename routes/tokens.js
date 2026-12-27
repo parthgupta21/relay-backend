@@ -2,12 +2,13 @@ const Router = require("@koa/router");
 const { z } = require("zod");
 const { sequelize, ApiToken, AuditLog } = require("../models");
 const auth = require("../middleware/auth");
+const requireOwner = require("../middleware/requireOwner");
 const requireVerified = require("../middleware/requireVerified");
 const validate = require("../middleware/validate");
 const { AppError } = require("../utils");
 
 const router = new Router({ prefix: "/tokens", sensitive: true });
-router.use(auth);
+router.use(auth, requireOwner);
 
 const audit = (ctx, action, apiToken) =>
   AuditLog.record(action, {

@@ -3,6 +3,8 @@ const { z } = require("zod");
 const {
   sequelize,
   User,
+  Workspace,
+  WorkspaceMember,
   Session,
   ApiToken,
   EmailToken,
@@ -13,6 +15,7 @@ const rateLimit = require("../middleware/rateLimit");
 const validate = require("../middleware/validate");
 const {
   disconnectSession,
+  disconnectUser,
   disconnectWorkspace,
 } = require("../services/realtime");
 const email = require("../services/email");
@@ -43,7 +46,7 @@ const tokenField = z.string().min(1).max(200);
 
 const CHECK_INBOX = { message: "Check your inbox to verify your email." };
 
-const me = (user, workspace) => ({
+const me = (user, workspace, role = "owner") => ({
   user: {
     id: user.publicId,
     email: user.email,
@@ -53,6 +56,7 @@ const me = (user, workspace) => ({
   workspace: {
     id: workspace.publicId,
     status: workspace.status,
+    role,
     limits: workspace.limits(),
   },
 });
@@ -223,12 +227,68 @@ router.post(
       ip: ctx.ip,
     });
     await disconnectWorkspace(workspace.id);
+    await disconnectUser(user.id);
     ctx.status = 204;
   },
 );
 
 router.get("/me", auth, (ctx) => {
-  ctx.body = me(ctx.state.user, ctx.state.workspace);
+  ctx.body = me(ctx.state.user, ctx.state.workspace, ctx.state.role);
 });
+
+router.get("/workspaces", auth, async (ctx) => {
+  const { user, workspace: active } = ctx.state;
+  const memberships = await WorkspaceMember.findAll({
+    where: { userId: user.id },
+    include: [
+      {
+        association: "workspace",
+        where: { status: "active" },
+        required: true,
+        include: [{ association: "owner" }],
+      },
+    ],
+    order: [
+      ["createdAt", "ASC"],
+      ["workspaceId", "ASC"],
+    ],
+  });
+  const present = (workspace, role, ownerEmail) => ({
+    id: workspace.publicId,
+    role,
+    ownerEmail,
+    active: workspace.id === active.id,
+  });
+  ctx.body = {
+    items: [
+      present(user.workspace, "owner", user.email),
+      ...memberships.map(({ workspace }) =>
+        present(workspace, "member", workspace.owner.email),
+      ),
+    ],
+  };
+});
+
+router.post(
+  "/switch-workspace",
+  auth,
+  validate({ body: z.object({ workspaceId: z.string().min(1).max(30) }) }),
+  async (ctx) => {
+    const { user, session } = ctx.state;
+    const { workspaceId } = ctx.state.body;
+    const isOwn = workspaceId === user.workspace.publicId;
+    const target = await Workspace.findOne({
+      where: { publicId: workspaceId, status: "active" },
+    });
+    if (
+      !target ||
+      (!isOwn && !(await WorkspaceMember.findActive(target.id, user.id)))
+    )
+      throw new AppError("NOT_FOUND", 404, "Workspace not found");
+    await session.update({ workspaceId: isOwn ? null : target.id });
+    await disconnectSession(ctx.cookies.get("relay_sid"));
+    ctx.body = me(user, target, isOwn ? "owner" : "member");
+  },
+);
 
 module.exports = router;

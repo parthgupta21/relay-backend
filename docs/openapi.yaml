@@ -401,6 +401,7 @@ paths:
                         {
                           id: ws_01J00000000000000000000001,
                           status: active,
+                          role: owner,
                           limits:
                             {
                               maxEndpoints: 5,
@@ -632,6 +633,7 @@ paths:
                         {
                           id: ws_01J00000000000000000000001,
                           status: active,
+                          role: owner,
                           limits:
                             {
                               maxEndpoints: 5,
@@ -657,6 +659,7 @@ paths:
                         {
                           id: ws_01J00000000000000000000001,
                           status: suspended,
+                          role: owner,
                           limits:
                             {
                               maxEndpoints: 5,
@@ -998,6 +1001,7 @@ paths:
                         {
                           id: ws_01J00000000000000000000001,
                           status: active,
+                          role: owner,
                           limits:
                             {
                               maxEndpoints: 5,
@@ -1019,6 +1023,152 @@ paths:
           $ref: "#/components/responses/Internal"
         "503":
           $ref: "#/components/responses/DatabaseDown"
+  /api/v1/auth/workspaces:
+    get:
+      tags:
+        - Auth
+      operationId: listMyWorkspaces
+      summary: List the workspaces you can work in
+      description: |-
+        Your own workspace first, then the active workspaces you are a member of.
+
+        **Auth:** session cookie only. API tokens are refused with `401`. **Verified email:** not needed.
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The workspaces.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - id
+                        - role
+                        - ownerEmail
+                        - active
+                      properties:
+                        id:
+                          type: string
+                          description: Workspace id.
+                          pattern: ^ws_[0-9A-HJKMNP-TV-Z]{26}$
+                        role:
+                          type: string
+                          description: Your role there.
+                          enum:
+                            - owner
+                            - member
+                        ownerEmail:
+                          type: string
+                          description: Email of the owner.
+                          format: email
+                        active:
+                          type: boolean
+                          description: Whether this session works in it now.
+              examples:
+                two:
+                  value:
+                    {
+                      items:
+                        [
+                          {
+                            id: ws_01J00000000000000000000001,
+                            role: owner,
+                            ownerEmail: newcomer@example.com,
+                            active: true,
+                          },
+                          {
+                            id: ws_01J00000000000000000000002,
+                            role: member,
+                            ownerEmail: lead@example.com,
+                            active: false,
+                          },
+                        ],
+                    }
+        "401":
+          $ref: "#/components/responses/SessionRequired"
+        "403":
+          $ref: "#/components/responses/ForbiddenRead"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/DatabaseDown"
+  /api/v1/auth/switch-workspace:
+    post:
+      tags:
+        - Auth
+      operationId: switchWorkspace
+      summary: Work in another workspace
+      description: |-
+        Changes the workspace of this session only. Other sessions and API tokens are not affected. The live
+        update connection is closed and must be opened again. When you lose access to that workspace, the
+        session goes back to your own.
+
+        **Auth:** session cookie only. API tokens are refused with `401`. **Verified email:** not needed.
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - workspaceId
+              properties:
+                workspaceId:
+                  type: string
+                  description: Id from the list of your workspaces.
+                  minLength: 1
+                  maxLength: 30
+            examples:
+              shared:
+                value: { workspaceId: ws_01J00000000000000000000002 }
+      responses:
+        "200":
+          description: The user and the workspace the session works in now.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "401":
+          $ref: "#/components/responses/SessionRequired"
+        "403":
+          $ref: "#/components/responses/ForbiddenWrite"
+        "404":
+          $ref: "#/components/responses/WorkspaceNotFound"
+        "413":
+          $ref: "#/components/responses/JsonTooLarge"
+        "422":
+          description: "`workspaceId` is missing or wrong, or the body is not valid JSON."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/DatabaseDown"
   /api/v1/tokens:
     get:
       tags:
@@ -1026,7 +1176,7 @@ paths:
       operationId: listTokens
       summary: List API tokens
       description: |-
-        All tokens of the workspace, newest first, expired ones included. The secret values are never shown again.
+        Only for the owner of the workspace: members get `403`. All tokens of the workspace, newest first, expired ones included. The secret values are never shown again.
 
         **Auth:** session cookie only. API tokens are refused with `401`. **Verified email:** not needed.
       security:
@@ -1225,7 +1375,7 @@ paths:
       operationId: deleteAccount
       summary: Delete your account
       description: |-
-        Deletes your user and workspace. **This cannot be undone.** You must give your password
+        Deletes your user and your own workspace, also when the session works in somebody else's. **This cannot be undone.** You must give your password
         again. All sessions and API tokens stop at once and capture URLs answer `404`. A background
         job deletes the stored events and endpoints. The same email can register again.
 
@@ -5863,7 +6013,7 @@ components:
           minimum: 1
     Me:
       type: object
-      description: The user and their workspace.
+      description: The user and the workspace this session works in.
       required:
         - user
         - workspace
@@ -5895,6 +6045,7 @@ components:
           required:
             - id
             - status
+            - role
             - limits
           properties:
             id:
@@ -5907,6 +6058,12 @@ components:
               enum:
                 - active
                 - suspended
+            role:
+              type: string
+              description: Your role in this workspace. Members cannot manage API tokens.
+              enum:
+                - owner
+                - member
             limits:
               $ref: "#/components/schemas/Limits"
     ApiToken:

@@ -14,9 +14,10 @@ const sessionAuth = async (ctx, next) => {
   const session = token && (await Session.findActive(token));
   if (!session)
     throw new AppError("UNAUTHENTICATED", 401, "Authentication required");
-  assertActive(session.user.workspace);
+  assertActive(session.activeWorkspace);
   ctx.state.user = session.user;
-  ctx.state.workspace = session.user.workspace;
+  ctx.state.workspace = session.activeWorkspace;
+  ctx.state.role = session.role;
   ctx.state.session = session;
   return next();
 };
@@ -33,6 +34,7 @@ const bearerAuth = async (ctx, next, token) => {
     await apiToken.update({ lastUsedAt: new Date() });
   ctx.state.user = apiToken.workspace.owner;
   ctx.state.workspace = apiToken.workspace;
+  ctx.state.role = "owner";
   ctx.state.apiToken = apiToken;
   return next();
 };
