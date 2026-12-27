@@ -2,7 +2,7 @@ const { test, beforeEach } = require("node:test");
 const assert = require("node:assert");
 
 const modulePath = require.resolve("../services/ssrf");
-const { checkUrl, SsrfError } = require("../services/ssrf");
+const { checkUrl, SsrfError, DnsError } = require("../services/ssrf");
 
 beforeEach(() => {
   process.env.SSRF_ALLOWLIST = "";
@@ -52,7 +52,11 @@ test("allows a public IP and the permitted ports", async () => {
 });
 
 test("unresolvable host is rejected", async () => {
-  await assert.rejects(checkUrl("http://nonexistent.invalid/"), SsrfError);
+  await assert.rejects(checkUrl("http://nonexistent.invalid/"), DnsError);
+  await assert.rejects(
+    checkUrl("http://10.0.0.1/"),
+    (err) => !(err instanceof DnsError),
+  );
 });
 
 test("allowlist lets listed ranges through only", async () => {

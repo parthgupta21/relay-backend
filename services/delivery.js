@@ -8,7 +8,7 @@ const {
   Event,
   Workspace,
 } = require("../models");
-const { checkUrl, SsrfError } = require("./ssrf");
+const { checkUrl, SsrfError, DnsError } = require("./ssrf");
 const { send } = require("./outbound");
 const { enqueueDeliveries, wakeDeliveries } = require("./queue");
 const { publish } = require("./realtime");
@@ -213,7 +213,7 @@ const processDelivery = async (deliveryId) => {
     return recordAttempt(delivery, {
       startedAt: new Date(),
       durationMs: 0,
-      outcome: "blocked",
+      outcome: err instanceof DnsError ? "network_error" : "blocked",
       errorMessage: err.message,
     });
   }

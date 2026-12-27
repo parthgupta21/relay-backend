@@ -6,6 +6,8 @@ if (process.env.NODE_ENV === "production" && process.env.SSRF_ALLOWLIST)
 
 class SsrfError extends Error {}
 
+class DnsError extends SsrfError {}
+
 const IPV4_COMPATIBLE = ipaddr.parseCIDR("::/96");
 
 const allowlist = () =>
@@ -54,7 +56,7 @@ const checkUrl = async (rawUrl) => {
     throw new SsrfError("Destination cannot be a RELAY ingest URL");
   const host = url.hostname.replace(/^\[|\]$/g, "");
   const addresses = await dns.lookup(host, { all: true }).catch(() => {
-    throw new SsrfError("Host could not be resolved");
+    throw new DnsError("Host could not be resolved");
   });
   if (addresses.some(({ address }) => isBlocked(address)))
     throw new SsrfError("Host resolves to a blocked address");
@@ -68,4 +70,4 @@ const pinnedLookup =
       ? callback(null, [{ address, family }])
       : callback(null, address, family);
 
-module.exports = { SsrfError, checkUrl, pinnedLookup };
+module.exports = { SsrfError, DnsError, checkUrl, pinnedLookup };

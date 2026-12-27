@@ -133,7 +133,7 @@ flowchart TD
 2. After the commit, each delivery is queued as a BullMQ job. If Redis is down, the sender still gets `200`. The sweeper queues the delivery later.
 3. The sender gets `200` with the event id. Delivery happens after this, so a slow destination never slows the sender.
 4. The worker takes a concurrency slot for the destination and the workspace. If none is free, the job waits 2 to 5 seconds and tries again (`services/semaphore.js`).
-5. The worker marks the delivery `in_flight`, then checks that the destination is still active and that its URL resolves to a public address. Otherwise the delivery fails with `destination_disabled` or `ssrf_blocked`.
+5. The worker marks the delivery `in_flight`, then checks that the destination is still active and that its URL resolves to a public address. Otherwise the delivery fails with `destination_disabled` or `ssrf_blocked`. A DNS lookup that fails is retried like a network error.
 6. The request is signed with HMAC-SHA256 (`services/outbound.js`).
 7. A 2xx response means `succeeded`. A retryable error schedules another attempt until `maxAttempts` runs out. Any other response fails at once. The attempt and the new status are saved in one transaction (`services/delivery.js`).
 
@@ -653,7 +653,7 @@ Retry rules, from `services/delivery.js` and `utils/backoff.js`:
 | Outcome                                     | Result                                                          |
 | ------------------------------------------- | --------------------------------------------------------------- |
 | `2xx`                                       | `succeeded`.                                                    |
-| `408`, `429`, `5xx`, timeout, network error | Retryable.                                                      |
+| `408`, `429`, `5xx`, timeout, network error | Retryable. A failed DNS lookup is a network error.              |
 | `3xx`, other `4xx`, SSRF blocked            | Not retryable. `failed` with `non_retryable` or `ssrf_blocked`. |
 | Attempts used up                            | `failed` with `exhausted`.                                      |
 
