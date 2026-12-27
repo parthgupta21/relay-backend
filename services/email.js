@@ -43,6 +43,13 @@ exports.sendSignupAttempt = (to) =>
     "Someone tried to sign up with this email address. If it was you, log in or reset your password instead. Otherwise ignore this message.",
   );
 
+exports.sendInvite = (to, { ownerEmail, token }) =>
+  send(
+    to,
+    "You are invited to a RELAY workspace",
+    `${ownerEmail} invites you to work in their RELAY workspace: ${process.env.APP_BASE_URL}/invite?token=${token}\n\nThe link works for 7 days and only for the account with this email address. If you do not have one yet, sign up with this address first and then open the link again.`,
+  );
+
 exports.sendDestinationFailing = (to, { destination, endpoint, since }) =>
   send(
     to,

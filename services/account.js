@@ -1,6 +1,7 @@
 const {
   sequelize,
   WorkspaceMember,
+  WorkspaceInvite,
   Session,
   EmailToken,
   ApiToken,
@@ -37,6 +38,10 @@ const deleteWorkspace = async (workspace, { actorUserId, ip, action }) => {
     await EmailToken.destroy({ where: { userId: owner.id }, transaction });
     await WorkspaceMember.destroy({
       where: { [Op.or]: [{ workspaceId: workspace.id }, { userId: owner.id }] },
+      transaction,
+    });
+    await WorkspaceInvite.destroy({
+      where: { workspaceId: workspace.id },
       transaction,
     });
     await ApiToken.destroy({

@@ -352,6 +352,7 @@ Rate limits, logging and metrics. These are also in `.env.example`:
 | `API_RATE_PER_MINUTE`            | `600`                     | Requests per client IP per minute on all of `/api/v1`. Above it: `429 RATE_LIMITED`.                                         |
 | `AUTH_RATE_PER_MINUTE`           | `10`                      | Requests per client IP per minute on register, login, verify-email, resend-verification, forgot-password and reset-password. |
 | `ACCOUNT_DELETE_RATE_PER_MINUTE` | `5`                       | Requests per client IP per minute on `POST /account/delete`.                                                                 |
+| `INVITE_RATE_PER_MINUTE`         | `5`                       | Requests per client IP per minute on `POST /members/invites`.                                                                |
 | `LOG_FORMAT`                     | `text`                    | `json` writes one JSON object per line.                                                                                      |
 | `METRICS_PORT`                   | empty                     | Port of the private metrics server. Not started when empty. See [Observability](#observability).                             |
 
@@ -529,9 +530,15 @@ An unknown `endpointId` returns `404`. Deliveries are counted by creation time, 
 
 ### Account
 
-| Method | Path              | Auth    | Purpose                                                                          |
-| ------ | ----------------- | ------- | -------------------------------------------------------------------------------- |
-| POST   | `/account/delete` | session | Delete your account and workspace. Body: `{ "password": "..." }`. Answers `204`. |
+| Method | Path                   | Auth     | Purpose                                                                                        |
+| ------ | ---------------------- | -------- | ---------------------------------------------------------------------------------------------- |
+| POST   | `/account/delete`      | session  | Delete your account and workspace. Body: `{ "password": "..." }`. Answers `204`.               |
+| GET    | `/members`             | session  | Owner, members and, for the owner, open invitations.                                           |
+| POST   | `/members/invites`     | owner    | Invite by email. Body: `email`. The link works for 7 days. At most 10 members and invitations. |
+| DELETE | `/members/invites/:id` | owner    | Revoke an invitation.                                                                          |
+| POST   | `/members/accept`      | verified | Accept with the invited account. Body: `token`. Switches this session.                         |
+| POST   | `/members/leave`       | session  | Leave the current workspace.                                                                   |
+| DELETE | `/members/:id`         | owner    | Remove a member.                                                                               |
 
 - Session only. A Bearer token gets `401`. A suspended workspace gets `403` before the password is checked.
 - Operators get `403`. Revoke the operator role with the CLI first.

@@ -5,6 +5,7 @@ const {
   Event,
   Session,
   EmailToken,
+  WorkspaceInvite,
 } = require("../models");
 
 const BATCH = 1000;
@@ -36,6 +37,7 @@ const purgeExpired = async () => {
   }
   const now = new Date();
   await Session.destroy({ where: { expiresAt: { [Op.lt]: now } } });
+  await WorkspaceInvite.destroy({ where: { expiresAt: { [Op.lt]: now } } });
   await EmailToken.destroy({
     where: {
       [Op.or]: [{ expiresAt: { [Op.lt]: now } }, { usedAt: { [Op.ne]: null } }],

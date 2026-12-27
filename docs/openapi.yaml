@@ -210,6 +210,8 @@ tags:
     description: Accounts, login and passwords.
   - name: Account
     description: Delete your own account.
+  - name: Members
+    description: People who share a workspace.
   - name: API tokens
     description: Credentials for scripts.
   - name: Endpoints
@@ -1163,6 +1165,344 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/DatabaseDown"
+  /api/v1/members:
+    get:
+      tags:
+        - Members
+      operationId: listMembers
+      summary: List who can work in this workspace
+      description: |-
+        The owner, the members and, for the owner only, the open invitations. A member gets an empty `invites` list.
+
+        **Auth:** session cookie only. API tokens are refused with `401`. **Verified email:** not needed.
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: The people of the workspace.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Members"
+              examples:
+                team:
+                  value:
+                    {
+                      owner:
+                        {
+                          id: usr_01J00000000000000000000001,
+                          email: lead@example.com,
+                        },
+                      members:
+                        [
+                          {
+                            id: usr_01J00000000000000000000002,
+                            email: dev@example.com,
+                            joinedAt: 2026-01-02T00:00:00.000Z,
+                          },
+                        ],
+                      invites: [],
+                    }
+        "401":
+          $ref: "#/components/responses/SessionRequired"
+        "403":
+          $ref: "#/components/responses/ForbiddenRead"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/DatabaseDown"
+  /api/v1/members/invites:
+    post:
+      tags:
+        - Members
+      operationId: inviteMember
+      summary: Invite somebody by email
+      description: |-
+        Sends a link that works for 7 days, once, and only for the account with this email address. Inviting the
+        same address again replaces the earlier link. Members and open invitations together are at most 10.
+        The answer does not tell whether the address has an account.
+
+        Only for the owner. Limited to `INVITE_RATE_PER_MINUTE` (default 5) per IP. **Auth:** session cookie only. API tokens are refused with `401`. **Verified email:** needed.
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+              properties:
+                email:
+                  type: string
+                  description: Trimmed and changed to lowercase.
+                  format: email
+                  maxLength: 255
+            examples:
+              simple:
+                value: { email: dev@example.com }
+      responses:
+        "201":
+          description: The invitation. The link is only in the email.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invite"
+        "401":
+          $ref: "#/components/responses/SessionRequired"
+        "403":
+          description: "You are a member and not the owner, your email is not verified, the workspace is suspended, or the origin is not allowed."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: "The address belongs to the owner or a member."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          $ref: "#/components/responses/JsonTooLarge"
+        "422":
+          description: "The email is missing or wrong, or the workspace has no free place."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/DatabaseDown"
+  /api/v1/members/invites/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: Invitation id.
+        schema:
+          type: string
+          maxLength: 30
+        example: inv_01J00000000000000000000001
+    delete:
+      tags:
+        - Members
+      operationId: revokeInvite
+      summary: Revoke an invitation
+      description: |-
+        The link stops working at once. Only for the owner.
+
+        **Auth:** session cookie only. API tokens are refused with `401`. **Verified email:** not needed.
+      security:
+        - sessionCookie: []
+      responses:
+        "204":
+          description: Revoked.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+        "401":
+          $ref: "#/components/responses/SessionRequired"
+        "403":
+          description: "You are not the owner, the workspace is suspended, or the origin is not allowed."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "The workspace has no such member or invitation."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/InvalidId"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/DatabaseDown"
+  /api/v1/members/accept:
+    post:
+      tags:
+        - Members
+      operationId: acceptInvite
+      summary: Accept an invitation
+      description: |-
+        Makes you a member and switches this session to the workspace. You must be signed in with the invited
+        email address, and it must be verified. A wrong account, an unknown, used, revoked or expired token, and a
+        workspace that is not active all give the same `422`.
+
+        Limited to `AUTH_RATE_PER_MINUTE` per IP. **Auth:** session cookie only. API tokens are refused with `401`. **Verified email:** needed.
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+              properties:
+                token:
+                  type: string
+                  description: The token from the link.
+                  minLength: 1
+                  maxLength: 200
+            examples:
+              simple:
+                value: { token: the-token-from-the-link }
+      responses:
+        "200":
+          description: The user and the workspace the session works in now.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "401":
+          $ref: "#/components/responses/SessionRequired"
+        "403":
+          $ref: "#/components/responses/ForbiddenWrite"
+        "413":
+          $ref: "#/components/responses/JsonTooLarge"
+        "422":
+          description: "The invitation is not valid for your account, or the token is missing."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/DatabaseDown"
+  /api/v1/members/leave:
+    post:
+      tags:
+        - Members
+      operationId: leaveWorkspace
+      summary: Leave the current workspace
+      description: |-
+        Your sessions go back to your own workspace. The owner cannot leave.
+
+        **Auth:** session cookie only. API tokens are refused with `401`. **Verified email:** not needed.
+      security:
+        - sessionCookie: []
+      responses:
+        "204":
+          description: You left.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+        "401":
+          $ref: "#/components/responses/SessionRequired"
+        "403":
+          $ref: "#/components/responses/ForbiddenWrite"
+        "422":
+          description: "You are the owner."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/Internal"
+        "503":
+          $ref: "#/components/responses/DatabaseDown"
+  /api/v1/members/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: User id of the member.
+        schema:
+          type: string
+          maxLength: 30
+        example: usr_01J00000000000000000000001
+    delete:
+      tags:
+        - Members
+      operationId: removeMember
+      summary: Remove a member
+      description: |-
+        Takes effect on their next request, and their live updates stop. Only for the owner.
+
+        **Auth:** session cookie only. API tokens are refused with `401`. **Verified email:** not needed.
+      security:
+        - sessionCookie: []
+      responses:
+        "204":
+          description: Removed.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+        "401":
+          $ref: "#/components/responses/SessionRequired"
+        "403":
+          description: "You are not the owner, the workspace is suspended, or the origin is not allowed."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: "The workspace has no such member or invitation."
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/InvalidId"
         "429":
           $ref: "#/components/responses/RateLimited"
         "500":
@@ -6235,6 +6575,75 @@ components:
         prefix:
           type: string
           description: Only for `hmac`, when set.
+    Invite:
+      type: object
+      description: An open invitation.
+      required:
+        - id
+        - email
+        - expiresAt
+      properties:
+        id:
+          type: string
+          description: Invitation id. Use it to revoke the invitation.
+          pattern: ^inv_[0-9A-HJKMNP-TV-Z]{26}$
+        email:
+          type: string
+          description: The invited address.
+          format: email
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the link stops working.
+    Members:
+      type: object
+      description: The people of a workspace.
+      required:
+        - owner
+        - members
+        - invites
+      properties:
+        owner:
+          type: object
+          required:
+            - id
+            - email
+          properties:
+            id:
+              type: string
+              description: User id.
+              pattern: ^usr_[0-9A-HJKMNP-TV-Z]{26}$
+            email:
+              type: string
+              description: Email in lowercase.
+              format: email
+        members:
+          type: array
+          description: Oldest first.
+          items:
+            type: object
+            required:
+              - id
+              - email
+              - joinedAt
+            properties:
+              id:
+                type: string
+                description: User id.
+                pattern: ^usr_[0-9A-HJKMNP-TV-Z]{26}$
+              email:
+                type: string
+                description: Email in lowercase.
+                format: email
+              joinedAt:
+                type: string
+                format: date-time
+                description: When they accepted.
+        invites:
+          type: array
+          description: Open invitations. Always empty for a member.
+          items:
+            $ref: "#/components/schemas/Invite"
     EndpointCreated:
       type: object
       description: An endpoint as the create call returns it.
