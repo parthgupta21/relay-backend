@@ -10,7 +10,12 @@ const router = new Router({ prefix: "/endpoints", sensitive: true });
 router.use(auth.withApiToken);
 
 const name = z.string().trim().min(1).max(100);
-const idempotencyHeader = z.string().trim().toLowerCase().min(1).max(100);
+const idempotencyHeader = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[!#$%&'*+.^_`|~0-9a-z-]{1,100}$/, "Must be a valid header name")
+  .refine((value) => !(value in {}), "Must be a valid header name");
 
 const present = async (endpoints) => {
   const counts = await Endpoint.eventCounts24h(endpoints);

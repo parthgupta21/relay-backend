@@ -2536,7 +2536,7 @@ paths:
                   type: string
                   minLength: 1
                   maxLength: 100
-                  pattern: \S
+                  pattern: "^[!#$%&'*+.^_`|~0-9A-Za-z-]+$"
                   description: |-
                     Name of the request header that holds the sender's own unique id for a webhook, for example
                     `x-event-id`. Trimmed and changed to lowercase. When set, a second request with the same
@@ -2716,7 +2716,7 @@ paths:
                     - "null"
                   minLength: 1
                   maxLength: 100
-                  pattern: \S
+                  pattern: "^[!#$%&'*+.^_`|~0-9A-Za-z-]+$"
                   description: |-
                     Name of the request header that holds the sender's own unique id for a webhook, for example
                     `x-event-id`. Trimmed and changed to lowercase. When set, a second request with the same
