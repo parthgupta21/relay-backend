@@ -22,6 +22,7 @@ const Delivery = sequelize.define(
         "retry_scheduled",
         "succeeded",
         "failed",
+        "filtered",
       ),
       allowNull: false,
     },

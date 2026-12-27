@@ -37,6 +37,7 @@ test("destination CRUD, secret only on create and rotate", async () => {
       name: "primary",
       url: URL_OK,
       customHeaders: { "X-Token": "abc" },
+      filter: null,
       timeoutMs: 5000,
       maxAttempts: 16,
       isActive: true,
@@ -143,6 +144,39 @@ test("SSRF re-check on patch only when url changes", async () => {
     .send({ url: "http://93.184.216.34:8080/other" });
   assert.strictEqual(good.status, 200);
   assert.strictEqual(good.body.url, "http://93.184.216.34:8080/other");
+});
+
+test("filter is stored, cleared and validated", async () => {
+  const filter = [
+    { field: "method", op: "equals", value: "POST" },
+    { field: "header.x-signature", op: "exists" },
+  ];
+  const created = await create({ name: "f", url: URL_OK, filter });
+  assert.strictEqual(created.status, 201);
+  assert.deepStrictEqual(created.body.filter, filter);
+  const stored = await Destination.findOne({
+    where: { publicId: created.body.id },
+  });
+  assert.deepStrictEqual(stored.filter, filter);
+  const cleared = await agent
+    .patch(`/api/v1/destinations/${created.body.id}`)
+    .send({ filter: null });
+  assert.strictEqual(cleared.status, 200);
+  assert.strictEqual(cleared.body.filter, null);
+  assert.strictEqual((await stored.reload()).filter, null);
+  for (const badFilter of [
+    [{ field: "method", op: "matches", value: "POST" }],
+    [{ field: "path", op: "equals", value: "/" }],
+    [{ field: "header.Authorization", op: "exists" }],
+    [{ field: "method", op: "exists", value: "POST" }],
+    [{ field: "method", op: "equals" }],
+    Array.from({ length: 11 }, () => ({ field: "method", op: "exists" })),
+  ]) {
+    const res = await create({ name: "bad", url: URL_OK, filter: badFilter });
+    assert.strictEqual(res.status, 422, JSON.stringify(badFilter));
+    assert.strictEqual(res.body.error.code, "VALIDATION_FAILED");
+  }
+  await agent.delete(`/api/v1/destinations/${created.body.id}`);
 });
 
 test("quota counts non-deleted destinations per endpoint", async () => {

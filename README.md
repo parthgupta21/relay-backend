@@ -63,6 +63,7 @@ RELAY sits in front of your server. Senders post to a stable RELAY URL and get a
 **Delivery**
 
 - A separate worker process delivers each event to every active destination.
+- Optional filter per destination, on the method, a header or a JSON body field. Events that do not match are recorded as `filtered` and not sent.
 - HMAC-SHA256 signed requests with a per-destination signing secret.
 - Retries with exponential backoff and equal jitter. `Retry-After` is honoured on `429` and `503`.
 - Per-destination and per-workspace concurrency caps.

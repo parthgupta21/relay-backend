@@ -42,7 +42,8 @@ d.status, d.failure_reason AS failureReason, COUNT(*) AS n
 ${FROM} ${where}
 GROUP BY bucket, d.status, d.failure_reason`),
     select(`SELECT ds.public_id AS id, ds.name, ds.deleted_at IS NOT NULL AS deleted,
-COUNT(*) AS deliveries,
+SUM(d.status <> 'filtered') AS deliveries,
+SUM(d.status = 'filtered') AS filtered,
 SUM(d.status = 'succeeded') AS succeeded, SUM(d.status = 'failed') AS failed
 ${FROM} ${where}
 GROUP BY ds.id, ds.public_id, ds.name, ds.deleted_at
@@ -64,6 +65,7 @@ ${FROM} ${ATTEMPTS} ${where} AND a.outcome <> 'blocked'
     succeeded: 0,
     failed: 0,
     inProgress: 0,
+    filtered: 0,
   }));
   const failureReasons = {
     non_retryable: 0,
@@ -72,9 +74,11 @@ ${FROM} ${ATTEMPTS} ${where} AND a.outcome <> 'blocked'
     destination_disabled: 0,
   };
   for (const { bucket: index, status, failureReason, n } of statuses) {
-    series[index][
-      status === "succeeded" || status === "failed" ? status : "inProgress"
-    ] += n;
+    const key =
+      status === "succeeded" || status === "failed" || status === "filtered"
+        ? status
+        : "inProgress";
+    series[index][key] += n;
     if (failureReason) failureReasons[failureReason] += n;
   }
   const outcomes = {
@@ -89,6 +93,7 @@ ${FROM} ${ATTEMPTS} ${where} AND a.outcome <> 'blocked'
   const succeeded = sum(series.map((point) => point.succeeded));
   const failed = sum(series.map((point) => point.failed));
   const inProgress = sum(series.map((point) => point.inProgress));
+  const filtered = sum(series.map((point) => point.filtered));
   return {
     range,
     bucket,
@@ -100,6 +105,7 @@ ${FROM} ${ATTEMPTS} ${where} AND a.outcome <> 'blocked'
       succeeded,
       failed,
       inProgress,
+      filtered,
       successRate: succeeded + failed ? succeeded / (succeeded + failed) : null,
       attempts: sum(Object.values(outcomes)),
       p50Ms: percentiles.p50Ms,
@@ -112,6 +118,7 @@ ${FROM} ${ATTEMPTS} ${where} AND a.outcome <> 'blocked'
       ...row,
       deleted: Boolean(row.deleted),
       deliveries: Number(row.deliveries),
+      filtered: Number(row.filtered),
       succeeded: Number(row.succeeded),
       failed: Number(row.failed),
     })),

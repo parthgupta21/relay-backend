@@ -12,6 +12,7 @@ const rateLimit = require("../middleware/rateLimit");
 const { enqueueDeliveries } = require("../services/queue");
 const { publish } = require("../services/realtime");
 const { limitIngest, reserveEvent } = require("../services/usage");
+const { matchesFilter } = require("../utils/filter");
 const { AppError, ipToBytes, sha256 } = require("../utils");
 
 const REDACTED_HEADERS = ["authorization", "proxy-authorization", "cookie"];
@@ -104,13 +105,21 @@ router.all("/h/:slug{/*rest}", async (ctx) => {
               transaction,
             });
         const deliveries = await Delivery.bulkCreate(
-          destinations.map((destination) => ({
-            eventId: event.id,
-            destinationId: destination.id,
-            trigger: "auto",
-            status: "pending",
-            nextAttemptAt: new Date(),
-          })),
+          destinations.map((destination) => {
+            const matches = matchesFilter(destination.filter, {
+              method: ctx.method,
+              headers,
+              bodyJson,
+            });
+            return {
+              eventId: event.id,
+              destinationId: destination.id,
+              trigger: "auto",
+              status: matches ? "pending" : "filtered",
+              nextAttemptAt: matches ? new Date() : null,
+              completedAt: matches ? null : new Date(),
+            };
+          }),
           { transaction },
         );
         return { event, deliveries };
@@ -120,7 +129,8 @@ router.all("/h/:slug{/*rest}", async (ctx) => {
       endpointId: endpoint.publicId,
       eventId: event.publicId,
     });
-    if (deliveries.length) await enqueueDeliveries(deliveries);
+    const pending = deliveries.filter(({ status }) => status === "pending");
+    if (pending.length) await enqueueDeliveries(pending);
     ctx.body = { id: event.publicId, duplicate: false };
   } catch (err) {
     await releaseQuota();
