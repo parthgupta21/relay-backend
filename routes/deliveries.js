@@ -5,6 +5,7 @@ const idempotency = require("../middleware/idempotency");
 const requireVerified = require("../middleware/requireVerified");
 const validate = require("../middleware/validate");
 const { createReplays } = require("../services/replay");
+const { AppError } = require("../utils");
 
 const router = new Router({ sensitive: true });
 router.use(auth.withApiToken);
@@ -33,6 +34,12 @@ router.post(
   async (ctx) => {
     const workspaceId = ctx.state.workspace.id;
     const original = await Delivery.getOwned(workspaceId, ctx.state.params.id);
+    if (!original.destination.isActive || original.destination.deletedAt)
+      throw new AppError(
+        "VALIDATION_FAILED",
+        422,
+        "The destination is switched off or deleted",
+      );
     const [delivery] = await createReplays(workspaceId, [
       {
         eventId: original.eventId,

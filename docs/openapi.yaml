@@ -4031,8 +4031,7 @@ paths:
         Sends the same event to the same destination again, as a new delivery whose `replayOf` is this
         one. It counts as one toward the hourly replay limit.
 
-        RELAY does not check the destination here. If it is off or deleted, the answer is still `202`,
-        and the new delivery then fails as `destination_disabled`.
+        The destination must be on. If it is off or deleted, the answer is `422` and nothing is created.
 
         **Auth:** session cookie or API token. **Verified email:** needed.
       security:
@@ -4084,7 +4083,7 @@ paths:
         "409":
           $ref: "#/components/responses/KeyInProgress"
         "422":
-          description: The key is missing or was used for another request, or the id is too long.
+          description: The key is missing or was used for another request, the destination is off or deleted, or the id is too long.
           headers:
             X-Request-Id:
               $ref: "#/components/headers/XRequestId"
