@@ -16,11 +16,19 @@ const { AppError, ipToBytes, sha256 } = require("../utils");
 
 const REDACTED_HEADERS = ["authorization", "proxy-authorization", "cookie"];
 
-const tooDeep = (value, level = 0) =>
+const MAX_JSON_NAME_BYTES = 65535;
+
+const unstorable = (value, level = 0) =>
   level > 99 ||
+  (typeof value === "string" && !value.isWellFormed()) ||
   (value !== null &&
     typeof value === "object" &&
-    Object.values(value).some((child) => tooDeep(child, level + 1)));
+    Object.entries(value).some(
+      ([name, child]) =>
+        !name.isWellFormed() ||
+        Buffer.byteLength(name) > MAX_JSON_NAME_BYTES ||
+        unstorable(child, level + 1),
+    ));
 
 const exactKey = (value) =>
   value.length > 255 ? sha256(value).toString("hex") : value || null;
@@ -58,7 +66,7 @@ router.all("/h/:slug{/*rest}", async (ctx) => {
   if (raw.length && contentType && /json/i.test(contentType)) {
     try {
       const parsed = JSON.parse(raw.toString("utf8"));
-      if (!tooDeep(parsed)) bodyJson = parsed;
+      if (!unstorable(parsed)) bodyJson = parsed;
     } catch {}
   }
   const headers = { ...ctx.headers };

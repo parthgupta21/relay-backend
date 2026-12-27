@@ -5604,7 +5604,7 @@ components:
                     },
                 }
     CaptureFailed:
-      description: 'An unexpected error. The event is not stored. A known cause: a JSON body with half of a Unicode surrogate pair, such as `"\ud800"`.'
+      description: An unexpected error. The event is not stored.
       headers:
         X-Request-Id:
           $ref: "#/components/headers/XRequestId"
@@ -5982,7 +5982,7 @@ components:
               contentEncoding: base64
               description: The exact body bytes in base64. `null` when empty.
             bodyJson:
-              description: The body as parsed JSON (any type). `null` when the content type is not JSON, the JSON is not valid, or it is nested about 100 levels or deeper.
+              description: The body as parsed JSON (any type). `null` when the content type is not JSON, the JSON is not valid, it is nested about 100 levels or deeper, it holds half of a Unicode surrogate pair, or a field name is longer than 65,535 bytes. `body` always has the exact bytes.
             deliveries:
               type: array
               items:
