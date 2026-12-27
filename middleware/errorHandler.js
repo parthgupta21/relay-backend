@@ -8,7 +8,7 @@ const toAppError = (err) => {
     return new AppError("SERVICE_UNAVAILABLE", 503, "Database unavailable");
   if (err.status === 413)
     return new AppError("PAYLOAD_TOO_LARGE", 413, "Payload too large");
-  if (err.status >= 400 && err.status < 500)
+  if ((err.status >= 400 && err.status < 500) || /^Z_/.test(err.code))
     return new AppError("VALIDATION_FAILED", 422, "Invalid request body");
   console.error(err.stack || err);
   return new AppError("INTERNAL", 500, "Internal server error");
