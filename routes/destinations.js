@@ -57,6 +57,7 @@ const fields = {
       .regex(/^[\t\x20-\x7e]*$/),
   ),
   filter: z.array(condition).max(10),
+  forwardPath: z.boolean(),
   timeoutMs: z.number().int().min(1000).max(30000),
 };
 
@@ -97,6 +98,7 @@ router.post(
       url: fields.url,
       customHeaders: fields.customHeaders.optional(),
       filter: fields.filter.optional(),
+      forwardPath: fields.forwardPath.optional(),
       timeoutMs: fields.timeoutMs.optional(),
     }),
   }),
@@ -137,6 +139,7 @@ router.patch(
       url: fields.url.optional(),
       customHeaders: fields.customHeaders.nullable().optional(),
       filter: fields.filter.nullable().optional(),
+      forwardPath: fields.forwardPath.optional(),
       timeoutMs: fields.timeoutMs.optional(),
       isActive: z.boolean().optional(),
     }),

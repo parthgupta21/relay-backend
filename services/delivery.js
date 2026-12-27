@@ -8,7 +8,7 @@ const {
   Event,
   Workspace,
 } = require("../models");
-const { checkUrl, SsrfError, DnsError } = require("./ssrf");
+const { checkUrl, SsrfError, DnsError, addCapturedPath } = require("./ssrf");
 const { send } = require("./outbound");
 const { enqueueDeliveries, wakeDeliveries } = require("./queue");
 const { publish } = require("./realtime");
@@ -207,6 +207,8 @@ const processDelivery = async (deliveryId) => {
   let checked;
   try {
     checked = await checkUrl(destination.url);
+    if (destination.forwardPath)
+      checked.url = addCapturedPath(checked.url, event);
   } catch (err) {
     if (!(err instanceof SsrfError)) throw err;
     return recordAttempt(delivery, {

@@ -3349,6 +3349,7 @@ paths:
                         url: https://shop.example.com/webhooks,
                         customHeaders: { X-Env: test },
                         filter: null,
+                        forwardPath: false,
                         timeoutMs: 10000,
                         maxAttempts: 16,
                         isActive: true,
@@ -3440,6 +3441,13 @@ paths:
                     pattern: ^[\t\x20-\x7e]*$
                 filter:
                   $ref: "#/components/schemas/Filter"
+                forwardPath:
+                  type: boolean
+                  description: |-
+                    Add the captured path and query string to the URL. With `https://shop.example.com/hooks`, a request
+                    to `/h/{slug}/orders/7?x=1` is sent to `https://shop.example.com/hooks/orders/7?x=1`. Off by
+                    default. The sender chooses that path, so turn it on only if every path below your URL may be
+                    called. A path with a `..` part is refused, and the delivery fails as `ssrf_blocked`.
                 timeoutMs:
                   type: integer
                   description: Longest time for one attempt, in milliseconds. Default 10000.
@@ -3459,6 +3467,7 @@ paths:
                     url: https://shop.example.com/webhooks,
                     customHeaders: { X-Env: test },
                     filter: null,
+                    forwardPath: false,
                     timeoutMs: 5000,
                   }
       responses:
@@ -3480,6 +3489,7 @@ paths:
                       url: https://shop.example.com/webhooks,
                       customHeaders: { X-Env: test },
                       filter: null,
+                      forwardPath: false,
                       timeoutMs: 10000,
                       maxAttempts: 16,
                       isActive: true,
@@ -3638,6 +3648,13 @@ paths:
                     pattern: ^[\t\x20-\x7e]*$
                 filter:
                   $ref: "#/components/schemas/Filter"
+                forwardPath:
+                  type: boolean
+                  description: |-
+                    Add the captured path and query string to the URL. With `https://shop.example.com/hooks`, a request
+                    to `/h/{slug}/orders/7?x=1` is sent to `https://shop.example.com/hooks/orders/7?x=1`. Off by
+                    default. The sender chooses that path, so turn it on only if every path below your URL may be
+                    called. A path with a `..` part is refused, and the delivery fails as `ssrf_blocked`.
                 timeoutMs:
                   type: integer
                   description: Longest time for one attempt, in milliseconds. Default 10000.
@@ -3670,6 +3687,7 @@ paths:
                       url: https://shop.example.com/webhooks,
                       customHeaders: { X-Env: test },
                       filter: null,
+                      forwardPath: false,
                       timeoutMs: 10000,
                       maxAttempts: 16,
                       isActive: true,
@@ -4713,7 +4731,7 @@ webhooks:
         RELAY makes this request to your destination URL for each delivery attempt. It is written here
         as `POST`, but RELAY uses the **same method** as the captured request. The body is the captured
         body, byte for byte, with one exception below. The URL is exactly your destination URL: the captured path and query
-        string are not added.
+        string are not added, unless `forwardPath` is on.
 
         **A body on `GET`, `HEAD` or `DELETE` is sent too**, with a `Content-Length`. Some servers and
         frameworks ignore or refuse a body on these methods. The signature always covers the body that was sent.
@@ -6054,6 +6072,7 @@ components:
         - name
         - url
         - filter
+        - forwardPath
         - timeoutMs
         - maxAttempts
         - isActive
@@ -6079,6 +6098,9 @@ components:
           description: Extra headers sent with each delivery. `null` when none. Left out of the create response, instead of `null`, when you did not set it.
         filter:
           $ref: "#/components/schemas/Filter"
+        forwardPath:
+          type: boolean
+          description: Whether the captured path and query string are added to the URL.
         timeoutMs:
           type: integer
           description: Longest time for one attempt, in milliseconds.

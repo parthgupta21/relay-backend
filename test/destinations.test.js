@@ -38,6 +38,7 @@ test("destination CRUD, secret only on create and rotate", async () => {
       url: URL_OK,
       customHeaders: { "X-Token": "abc" },
       filter: null,
+      forwardPath: false,
       timeoutMs: 5000,
       maxAttempts: 16,
       isActive: true,
