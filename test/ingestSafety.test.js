@@ -78,3 +78,30 @@ test("JSON nested past the database depth limit is stored with bodyJson null", a
   assert.strictEqual(await bodyJsonFor(101), null);
   assert.strictEqual(await bodyJsonFor(5000), null);
 });
+
+test("JSON the database refuses is stored with bodyJson null", async () => {
+  const eventFor = async (text) => {
+    const res = await send(endpoint.slug)
+      .set("Content-Type", "application/json")
+      .send(text);
+    assert.strictEqual(res.status, 200);
+    return (await agent.get(`/api/v1/events/${res.body.id}`)).body;
+  };
+
+  for (const text of [
+    '{"a":"\\ud800"}',
+    '{"a":[{"b":"x\\udc00"}]}',
+    '{"\\ud800":1}',
+    JSON.stringify({ ["k".repeat(65536)]: 1 }),
+  ]) {
+    const event = await eventFor(text);
+    assert.strictEqual(event.bodyJson, null);
+    assert.strictEqual(event.body, Buffer.from(text).toString("base64"));
+  }
+
+  const emoji = await eventFor('{"a":"\\ud83d\\ude00"}');
+  assert.deepStrictEqual(emoji.bodyJson, { a: "\u{1F600}" });
+
+  const wide = await eventFor(JSON.stringify({ ["k".repeat(65535)]: 1 }));
+  assert.notStrictEqual(wide.bodyJson, null);
+});
