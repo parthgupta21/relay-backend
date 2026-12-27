@@ -170,6 +170,41 @@ test("idempotency header returns the existing event id", async () => {
   assert.notStrictEqual(none.body.id, none2.body.id);
 });
 
+test("idempotency values that differ in case or accents are different events", async () => {
+  const values = ["AbC-9", "abc-9", "\u00e9-9", "e-9"];
+  const responses = [];
+  for (const value of values)
+    responses.push(
+      await send(endpoint.slug).set("X-Delivery-Id", value).send("a"),
+    );
+  for (const res of responses) assert.strictEqual(res.body.duplicate, false);
+  const ids = responses.map((res) => res.body.id);
+  assert.strictEqual(new Set(ids).size, 4);
+  const again = await send(endpoint.slug)
+    .set("X-Delivery-Id", "AbC-9")
+    .send("b");
+  assert.deepStrictEqual(again.body, { id: ids[0], duplicate: true });
+});
+
+test("idempotency values over 255 characters are compared in full", async () => {
+  const long = "k".repeat(255);
+  const first = await send(endpoint.slug)
+    .set("X-Delivery-Id", long + "a")
+    .send("a");
+  const second = await send(endpoint.slug)
+    .set("X-Delivery-Id", long + "b")
+    .send("a");
+  assert.strictEqual(first.body.duplicate, false);
+  assert.strictEqual(second.body.duplicate, false);
+  assert.notStrictEqual(first.body.id, second.body.id);
+  const again = await send(endpoint.slug)
+    .set("X-Delivery-Id", long + "a")
+    .send("b");
+  assert.deepStrictEqual(again.body, { id: first.body.id, duplicate: true });
+  const exact = await send(endpoint.slug).set("X-Delivery-Id", long).send("a");
+  assert.strictEqual(exact.body.duplicate, false);
+});
+
 test("rotated slug stops the old url and eventCount24h counts events", async () => {
   const rotated = await agent.post(
     `/api/v1/endpoints/${endpoint.id}/rotate-slug`,

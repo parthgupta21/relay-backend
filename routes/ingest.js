@@ -12,7 +12,7 @@ const rateLimit = require("../middleware/rateLimit");
 const { enqueueDeliveries } = require("../services/queue");
 const { publish } = require("../services/realtime");
 const { limitIngest, reserveEvent } = require("../services/usage");
-const { AppError, ipToBytes } = require("../utils");
+const { AppError, ipToBytes, sha256 } = require("../utils");
 
 const REDACTED_HEADERS = ["authorization", "proxy-authorization", "cookie"];
 
@@ -21,6 +21,9 @@ const tooDeep = (value, level = 0) =>
   (value !== null &&
     typeof value === "object" &&
     Object.values(value).some((child) => tooDeep(child, level + 1)));
+
+const exactKey = (value) =>
+  value.length > 255 ? sha256(value).toString("hex") : value || null;
 
 const router = new Router({ sensitive: true });
 router.use(rateLimit("ingest", "INGEST_IP_RATE_PER_MINUTE", 1200));
@@ -62,7 +65,7 @@ router.all("/h/:slug{/*rest}", async (ctx) => {
   for (const name of REDACTED_HEADERS)
     if (name in headers) headers[name] = "[redacted]";
   const idempotencyKey = endpoint.idempotencyHeader
-    ? ctx.get(endpoint.idempotencyHeader).slice(0, 255) || null
+    ? exactKey(ctx.get(endpoint.idempotencyHeader))
     : null;
 
   const releaseQuota = await reserveEvent(endpoint);

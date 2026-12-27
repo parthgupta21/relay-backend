@@ -4163,10 +4163,9 @@ paths:
 
         **Duplicates.** If the endpoint has an `idempotencyHeader` and the request carries it, a second
         request with the same value answers `200` with `duplicate: true` and the first event's id.
-        Nothing is stored or forwarded, and it does not count toward the quota. Only the first 255
-        characters are compared, and letter case and accents are ignored: `AbC` and `abc` count as the
-        same value. So two different webhooks whose ids differ only in that way are seen as one, and the
-        second is lost. Pick a header whose values do not depend on case. The memory lasts as long as the first event is kept (`retentionDays`).
+        Nothing is stored or forwarded, and it does not count toward the quota. The whole
+        value is compared exactly: `AbC` and `abc` are different values. The memory lasts as long as the
+        first event is kept (`retentionDays`).
 
         **Loops.** A request with an `X-Relay-Delivery-Id` header is itself a RELAY delivery. It is
         stored but not forwarded, so two endpoints cannot send to each other forever.
